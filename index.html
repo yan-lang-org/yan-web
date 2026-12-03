@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>砚 Yan —— 磨墨成言，编译成器</title>
-<meta name="description" content="砚 Yan 是一门编译型、静态强类型的小型通用语言。语法骨架接近 Rust，编译期借用检查、没有 GC，默认直接生成原生 exe，也能输出 C 交给任意 C 编译器。">
+<meta name="description" content="砚 Yan 是一门编译型、静态强类型的小型通用语言。语法骨架接近 Rust，编译期借用检查、没有 GC；唯一后端是原生，直接生成 Windows x64 exe。支持任意位宽整数与工程文件。">
 <link rel="canonical" href="https://yan-lang.org/">
 <meta name="theme-color" content="#f5f1e6">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="砚 Yan">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="砚 Yan —— 磨墨成言，编译成器">
-<meta property="og:description" content="编译型、静态强类型的小型通用语言：语法骨架接近 Rust，编译期借用检查，没有 GC；默认直出 Windows x64 的 exe，也能输出 C。">
+<meta property="og:description" content="编译型、静态强类型的小型通用语言：语法骨架接近 Rust，编译期借用检查，没有 GC；原生直出 Windows x64 exe，支持任意位宽整数与工程文件。">
 <meta property="og:url" content="https://yan-lang.org/">
 <meta property="og:image" content="https://yan-lang.org/assets/yan-logo.png">
 <meta property="og:image:type" content="image/png">
@@ -26,7 +26,7 @@
 
 <header class="nav">
   <a class="brand" href="#top">
-    <img src="assets/yan-logo.svg" alt="" width="34" height="34">
+    <img src="assets/yan-logo.svg" alt="" width="32" height="32">
     <span>砚 <em>Yan</em></span>
   </a>
   <nav>
@@ -34,6 +34,8 @@
     <a href="#start">上手</a>
     <a href="#bits">按位访问</a>
     <a href="#status">进度</a>
+    <a href="tutorial.html">教程</a>
+    <a href="spec.html">规范</a>
     <a class="gh" href="https://github.com/yan-lang-org/yan-lang">GitHub</a>
   </nav>
 </header>
@@ -41,81 +43,39 @@
 <main id="top">
 
   <section class="hero">
-    <img class="mark" src="assets/yan-logo.svg" alt="Yan" width="132" height="132">
-    <h1>磨墨成言，编译成器</h1>
-    <p class="lede">
-      Yan 是一门<strong>编译型、静态强类型</strong>的小型通用语言。
-      语法骨架接近 Rust，<strong>借用检查也走 Rust 那一路</strong>（精简版：不做路径敏感分析）——没有 GC；
-      默认<strong>直接生成原生 exe</strong>，也能把 C 打出来交给任意 C 编译器。
-    </p>
-    <div class="cta">
-      <a class="btn primary" href="https://github.com/yan-lang-org/yan-lang/releases">下载</a>
-      <a class="btn" href="https://github.com/yan-lang-org/yan-lang/blob/main/docs/TUTORIAL.md">读教程</a>
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot"></span>v0.12.0 · Windows x64 · 自举通过</p>
+      <h1>磨墨成言<br><span>编译成器</span></h1>
+      <p class="lede">
+        Yan 是一门<strong>编译型、静态强类型</strong>的小型通用语言，语法骨架接近 Rust：
+        编译期借用检查、没有 GC，唯一后端是原生，直接吐出 Windows x64 的 exe。
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/yan-lang-org/yan-lang/releases">下载 v0.12.0</a>
+        <a class="btn ghost" href="tutorial.html">读教程</a>
+      </div>
+      <ul class="facts">
+        <li><b>0</b>GC 与运行时</li>
+        <li><b>1</b>唯一后端：native</li>
+        <li><b>2.1<small>MB</small></b>自举编译器</li>
+      </ul>
     </div>
-    <p class="ver">v0.11.0 · Windows x64 · 单文件，无运行时依赖</p>
-  </section>
-
-  <section id="features" class="grid">
-    <article>
-      <h3>借用检查，生命周期基本不用写</h3>
-      <p>默认按值传递，要引用就显式写 <code>&amp;</code> / <code>&amp;mut</code>；
-         同一时刻只能有一个 <code>&amp;mut</code>，借用到引用的最后一次使用就结束（NLL），冲突在编译期拦下。
-         <code>'a</code> 只在两种场合要写：struct 存引用、返回引用的来源不唯一。
-         不做路径敏感分析——分支和循环里按「借用还活着」保守处理，会比 Rust 报得多。</p>
-    </article>
-    <article>
-      <h3>一个 <code>comptime</code> 管全部编译期求值</h3>
-      <p>常量、<code>comptime f(..)</code>、<code>comptime if</code> 同族；函数定义处零标记——
-         同一个函数既能编译期用也能运行期用，不用写两份。</p>
-    </article>
-    <article>
-      <h3>条件编译不是预处理</h3>
-      <p><code>comptime if</code> 就是常规语法，未选中分支不生成代码（语句位置连检查都跳过）；
-         表达式位置两支照样过类型检查，死分支不会腐烂。</p>
-    </article>
-    <article>
-      <h3>默认直出 exe，也能出 C</h3>
-      <p>原生后端直接产出 Windows x64 的 PE；要落到别的平台，同一份语义生成一个 C 文件，交给那边的 C 编译器。
-         编译器本体已经用自己编自己，逐字节不动点。</p>
-    </article>
-  </section>
-
-  <section id="bits" class="split">
-    <div>
-      <h2>按位访问是语言的一部分</h2>
-      <p>取一位、取一段位，读写皆可。读出来一律无符号（零扩展），写回去只改指定位——
-         寄存器字段读写不用再自己算掩码。</p>
-      <p class="muted">位段两端得是编译期常量；取单一位可以用变量下标。</p>
+    <div class="hero-art">
+      <span class="ink-ring"></span>
+      <span class="ring-line"></span>
+      <img src="assets/mascot/moe-chibi-idle-512.webp" alt="砚 Yan 的墨灵形象" width="512" height="512">
+      <span class="seal">砚</span>
     </div>
-    <pre><code><span class="k">fn</span> <span class="f">main</span>() {
-    <span class="c">// 寄存器布局：mode[15:13] | gain[12:8] | offset[7:0]</span>
-    <span class="k">let mut</span> reg: u16 = <span class="n">0xB1C8</span>;
-
-    println(<span class="s">"{}"</span>, reg[<span class="n">15</span>:<span class="n">13</span>]);  <span class="c">// 5      ← 一次拿一个字段</span>
-    reg[<span class="n">12</span>:<span class="n">8</span>] = <span class="n">3</span>;              <span class="c">// 只改这 5 位</span>
-    println(<span class="s">"{}"</span>, reg);         <span class="c">// 41928（0xA3C8），其余位没动</span>
-}</code></pre>
-  </section>
-
-  <section id="start" class="split">
-    <div>
-      <h2>三十秒上手</h2>
-      <p>仓库里带着编译好的编译器，解压就能用，<strong>不需要安装任何东西</strong>。</p>
-      <p class="muted">编译器不会自己建 <code>build\</code> 目录，产物也不放在源文件旁边——落在<strong>当前目录</strong>的
-         <code>build\</code> 下，所以请在仓库根目录运行。公开仓带了一个空占位 <code>build\.gitkeep</code>。</p>
-    </div>
-    <pre><code><span class="c">:: 编译并运行</span>
-bin\yan.exe run examples\hello.yan
-
-<span class="c">:: 产出 build\fib.exe</span>
-bin\yan.exe build examples\fib.yan
-
-<span class="c">:: 只做前端检查</span>
-bin\yan.exe check examples\arith.yan</code></pre>
   </section>
 
   <section class="code-hero">
-    <pre><code><span class="k">fn</span> <span class="f">fib</span>(n: i32) -&gt; i32 {
+    <figure class="codewin">
+      <figcaption class="codewin__bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span class="codewin__name">examples/fib.yan</span>
+        <button class="copy" type="button">复制</button>
+      </figcaption>
+      <pre><code><span class="k">fn</span> <span class="f">fib</span>(n: i32) -&gt; i32 {
     <span class="k">if</span> (n &lt; <span class="n">2</span>) { n } <span class="k">else</span> { fib(n - <span class="n">1</span>) + fib(n - <span class="n">2</span>) }
 }
 
@@ -125,29 +85,270 @@ bin\yan.exe check examples\arith.yan</code></pre>
     <span class="k">for</span> (x <span class="k">in</span> nums) { sum += x; }
     println(<span class="s">"fib(20) = {}, sum = {}"</span>, fib(<span class="n">20</span>), sum);
 }</code></pre>
+    </figure>
   </section>
 
-  <section id="status" class="status">
-    <h2>现在到哪了</h2>
-    <ul>
-      <li><b>语言</b>：整数 / bool / 浮点 / 数组 / 引用 / 位访问 / <code>comptime</code> / struct / enum+match /
-          <code>Vec</code> <code>Box</code> <code>String</code> / <code>Option</code> <code>Result</code> / 元组 /
-          借用检查 / RAII / 文件 IO / 多文件</li>
-      <li><b>后端</b>：原生（默认）直接产 PE，已能编译编译器自己（自举逐字节不动点）；C 后端保留给交叉编译</li>
-      <li><b>原生后端还差一步</b>：<code>HashMap</code>、含引用的 struct 的部分字段操作目前只有 C 后端能发射
-          （加 <code>--backend=c</code>；前端是同一份，语法本身合法）</li>
-      <li><b>还没做</b>：<code>impl</code> 方法 / <code>trait</code> / 用户泛型 / 切片 <code>&amp;[T]</code> / <code>?</code> / 任意位宽整数</li>
-    </ul>
+  <section id="features" class="section">
+    <div class="section__inner">
+      <div class="section__head reveal">
+        <p class="kicker">设计取舍</p>
+        <h2>小而完整，不给运行时留后门</h2>
+        <p>语言规则一次说清，编译器全部拦下；能编译期做的事不拖到运行期。</p>
+      </div>
+      <div class="feats">
+        <article class="feat reveal">
+          <span class="feat__num">壹</span>
+          <div class="feat__body">
+            <h3>借用检查 <span class="feat__tag">borrowck</span></h3>
+            <p>默认按值传递，要引用就显式写 <code>&amp;</code> / <code>&amp;mut</code>；
+               同一时刻只能有一个 <code>&amp;mut</code>，借用到引用的最后一次使用就结束（NLL），冲突在编译期拦下。
+               <code>'a</code> 只在两种场合要写：struct 存引用、返回引用的来源不唯一。
+               不做路径敏感分析——分支和循环里按「借用还活着」保守处理，会比 Rust 报得多。</p>
+          </div>
+        </article>
+        <article class="feat reveal">
+          <span class="feat__num">贰</span>
+          <div class="feat__body">
+            <h3>一个 <code>comptime</code> 管全部编译期求值 <span class="feat__tag">comptime</span></h3>
+            <p>常量、<code>comptime f(..)</code>、<code>comptime if</code> 同族；函数定义处零标记——
+               同一个函数既能编译期用也能运行期用，不用写两份。</p>
+          </div>
+        </article>
+        <article class="feat reveal">
+          <span class="feat__num">叁</span>
+          <div class="feat__body">
+            <h3>条件编译不是预处理 <span class="feat__tag">comptime if</span></h3>
+            <p><code>comptime if</code> 就是常规语法，未选中分支不生成代码（语句位置连检查都跳过）；
+               表达式位置两支照样过类型检查，死分支不会腐烂。</p>
+          </div>
+        </article>
+        <article class="feat reveal">
+          <span class="feat__num">肆</span>
+          <div class="feat__body">
+            <h3>唯一后端：原生直出 exe <span class="feat__tag">native / PE</span></h3>
+            <p>直接产出 Windows x64 PE。
+               编译器本体用 Yan 写成，已自举到归一化逐字节不动点。</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="bits" class="section">
+    <div class="section__inner">
+      <div class="split">
+        <div class="reveal">
+          <p class="kicker">语言内建</p>
+          <h2>按位访问是语言的一部分</h2>
+          <p>取一位、取一段位，读写皆可。读出来一律无符号（零扩展），写回去只改指定位——
+             寄存器字段读写不用再自己算掩码。</p>
+          <p>任意位宽整数 <code>iN</code>/<code>uN</code>（1≤N≤64）与 <code>packed [T; N]</code> v2 也在。</p>
+          <p class="muted">位段两端得是编译期常量；取单一位可以用变量下标。</p>
+        </div>
+        <figure class="codewin reveal">
+          <figcaption class="codewin__bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="codewin__name">bits.yan</span>
+            <button class="copy" type="button">复制</button>
+          </figcaption>
+          <pre><code><span class="k">fn</span> <span class="f">main</span>() {
+    <span class="c">// 寄存器布局：mode[15:13] | gain[12:8] | offset[7:0]</span>
+    <span class="k">let mut</span> reg: u16 = <span class="n">0xB1C8</span>;
+
+    println(<span class="s">"{}"</span>, reg[<span class="n">15</span>:<span class="n">13</span>]);  <span class="c">// 5      ← 一次拿一个字段</span>
+    reg[<span class="n">12</span>:<span class="n">8</span>] = <span class="n">3</span>;              <span class="c">// 只改这 5 位</span>
+    println(<span class="s">"{}"</span>, reg);         <span class="c">// 41928（0xA3C8），其余位没动</span>
+}</code></pre>
+        </figure>
+      </div>
+
+      <div class="bitpanel reveal">
+        <div class="bitpanel__head">
+          <span>reg: <b>u16</b> = <span class="hex" id="reg-hex">0xB1C8</span></span>
+          <span id="reg-bin">1011 0001 1100 1000</span>
+        </div>
+        <div class="bits" id="bitcells" aria-hidden="true"></div>
+        <div class="bit-legend"><span>bit 15</span><span>bit 0</span></div>
+        <div class="fields" id="fields">
+          <button type="button" data-lo="13" data-hi="15" aria-pressed="true">mode[15:13]</button>
+          <button type="button" data-lo="8" data-hi="12" aria-pressed="false">gain[12:8]</button>
+          <button type="button" data-lo="0" data-hi="7" aria-pressed="false">offset[7:0]</button>
+        </div>
+        <p class="readout" id="readout"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="start" class="section">
+    <div class="section__inner split">
+      <div class="reveal">
+        <p class="kicker">三十秒</p>
+        <h2>解压并配置 PATH</h2>
+        <p>发布包是 zip：解压后把 <code>bin</code> 目录加进 <code>PATH</code>，就能直接用 <code>yan</code> 命令。</p>
+      </div>
+      <figure class="codewin reveal">
+        <figcaption class="codewin__bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="codewin__name">cmd</span>
+          <button class="copy" type="button">复制</button>
+        </figcaption>
+        <pre><code><span class="c">:: 设置 PATH（cmd，临时）</span>
+set PATH=%PATH%;D:\yan\yan-v0.12.0\bin
+
+<span class="c">:: 编译并运行</span>
+yan run examples\hello.yan
+
+<span class="c">:: 产出 build\fib.exe</span>
+yan build examples\fib.yan
+
+<span class="c">:: 只做前端检查</span>
+yan check examples\arith.yan</code></pre>
+      </figure>
+    </div>
+  </section>
+
+  <section id="status" class="section status">
+    <div class="section__inner">
+      <div class="section__head reveal">
+        <p class="kicker">进度</p>
+        <h2>现在到哪了</h2>
+        <p>v0.12.0 · Windows x64 · 编译器本体用 Yan 写成，自举到归一化逐字节不动点。</p>
+      </div>
+      <div class="status__grid">
+        <article class="scard reveal">
+          <h3>版本</h3>
+          <p><b>v0.12.0</b>，Windows x64；编译器本体用 Yan 写成，已自举。</p>
+          <div class="tags"><span>yan.exe ≈ 2.1 MB</span><span>逐字节不动点</span></div>
+        </article>
+        <article class="scard reveal">
+          <h3>构建</h3>
+          <p>唯一后端 native，直接产 Windows x64 PE；<code>--debug</code> / <code>--release</code>、
+             DWARF v4 行号与子程序符号、COFF 公共符号表；<code>.pro.yan</code> 工程文件、模块指纹缓存、<code>--dump-deps</code> 权威依赖图。</p>
+          <div class="tags"><span>PE / x64</span><span>DWARF v4</span><span>.pro.yan</span><span>模块缓存</span></div>
+        </article>
+        <article class="scard reveal">
+          <h3>质量</h3>
+          <p>可读诊断（错误码 + 行列 + 源码行 + 建议）；<code>--debug</code> 下带除零与数组越界检查。</p>
+          <div class="tags"><span>错误码</span><span>行列定位</span><span>修复建议</span></div>
+        </article>
+        <article class="scard wide reveal">
+          <h3>语言</h3>
+          <p>整数 <code>i8..i64</code> / <code>u8..u64</code> 与任意位宽 <code>iN</code>/<code>uN</code>（1≤N≤64）；
+              <code>f32</code>/<code>f64</code>/<code>bool</code>/<code>char</code>/元组/数组/引用/切片；
+              按位访问 <code>x[i]</code>、<code>x[hi:lo]</code>、<code>.msb[i]</code>、<code>packed [T; N]</code> v2、<code>align(N)</code>；
+              <code>fn</code>/<code>struct</code>/<code>enum</code>+<code>match</code>/五种控制流/<code>use</code> 多文件/<code>defer</code>/<code>comptime</code>/<code>as</code>/运算符重载；
+              <code>impl</code> 方法/<code>trait</code> 与 <code>&lt;T: Trait&gt;</code>/泛型函数与泛型 <code>struct</code>/move 语义；
+              <code>Vec</code>/<code>Box</code>/<code>HashMap</code>/<code>Option</code>/<code>Result</code>（含 <code>?</code>）/<code>String</code>·<code>&amp;str</code>；
+              借用检查（默认按值、显式 <code>&amp;</code>/<code>&amp;mut</code>、NLL）/RAII/文件 IO/命令行参数/退出码/FFI。</p>
+          <div class="tags"><span>iN / uN</span><span>packed [T; N] v2</span><span>comptime</span><span>trait / 泛型</span><span>NLL 借用检查</span><span>FFI</span></div>
+        </article>
+        <article class="scard mutedcard reveal">
+          <h3>尚未提供</h3>
+          <p>标准库 <code>yanlib</code>、包管理器 <code>yanpm</code>、非 Windows 平台。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="outro reveal">
+    <img class="mascot-sm" src="assets/mascot/moe-chibi-strike-256.webp" alt="" width="256" height="256">
+    <h2>把墨磨开，写第一行</h2>
+    <p>下载 zip，解压，把 bin 加进 PATH。然后 <code>yan run examples\hello.yan</code>。</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/yan-lang-org/yan-lang/releases">下载 v0.12.0</a>
+      <a class="btn ghost" href="spec.html">看语言规范</a>
+    </div>
   </section>
 
 </main>
 
 <footer>
-  <img src="assets/yan-logo.svg" alt="" width="26" height="26">
-  <span>砚 Yan · <a href="https://github.com/yan-lang-org/yan-lang">yan-lang</a> ·
-  <a href="https://github.com/yan-lang-org/yan-lang/blob/main/docs/SPEC.md">规范</a> ·
-  <a href="https://github.com/yan-lang-org/yan-lang/blob/main/docs/TUTORIAL.md">教程</a></span>
+  <img src="assets/yan-logo.svg" alt="" width="24" height="24">
+  <span>砚 Yan</span>
+  <span class="sep">·</span>
+  <a href="https://github.com/yan-lang-org/yan-lang">yan-lang</a>
+  <span class="sep">·</span>
+  <a href="spec.html">规范</a>
+  <span class="sep">·</span>
+  <a href="tutorial.html">教程</a>
 </footer>
+
+<script>
+(function () {
+  // 复制按钮
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codewin').querySelector('code');
+      var text = code ? code.textContent : '';
+      var done = function () {
+        btn.textContent = '已复制';
+        btn.classList.add('done');
+        setTimeout(function () { btn.textContent = '复制'; btn.classList.remove('done'); }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {});
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    });
+  });
+
+  // 位域演示
+  var REG = 0xB1C8, WIDTH = 16;
+  var bitsEl = document.getElementById('bitcells');
+  var readout = document.getElementById('readout');
+  if (bitsEl && readout) {
+    var cells = [];
+    for (var i = WIDTH - 1; i >= 0; i--) {
+      var s = document.createElement('span');
+      var on = (REG >> i) & 1;
+      s.textContent = on;
+      if (!on) s.className = 'zero';
+      bitsEl.appendChild(s);
+      cells.push({ el: s, bit: i });
+    }
+    function pick(lo, hi, name) {
+      var mask = 0, v = 0;
+      cells.forEach(function (c) {
+        var hot = c.bit >= lo && c.bit <= hi;
+        c.el.classList.toggle('hot', hot);
+        if (hot) { mask |= (1 << c.bit); }
+      });
+      v = (REG & mask) >>> lo;
+      var bin = v.toString(2);
+      while (bin.length < (hi - lo + 1)) bin = '0' + bin;
+      readout.innerHTML = 'reg[' + hi + ':' + lo + '] = <b>' + v + '</b>' +
+        '　二进制 ' + bin +
+        '　掩码 0x' + mask.toString(16).toUpperCase().padStart(4, '0');
+    }
+    document.querySelectorAll('#fields button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('#fields button').forEach(function (o) { o.setAttribute('aria-pressed', 'false'); });
+        b.setAttribute('aria-pressed', 'true');
+        pick(+b.dataset.lo, +b.dataset.hi);
+      });
+    });
+    pick(13, 15);
+  }
+
+  // 入场
+  var items = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    items.forEach(function (el) { el.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    items.forEach(function (el) { io.observe(el); });
+  }
+})();
+</script>
 
 </body>
 </html>

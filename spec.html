@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>砚 Yan 语言规范</title>
+<meta name="description" content="Yan 语言规范：当前可编译语法的权威定义，含类型、借用检查、comptime、按位访问与 native 后端。">
+<link rel="canonical" href="https://yan-lang.org/spec.html">
+<meta name="theme-color" content="#f5f1e6">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="砚 Yan">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="砚 Yan 语言规范">
+<meta property="og:description" content="Yan 语言规范：当前可编译语法的权威定义，含类型、借用检查、comptime、按位访问与 native 后端。">
+<meta property="og:url" content="https://yan-lang.org/spec.html">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="assets/yan-logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/docs.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"砚 Yan 语言规范","description":"Yan 语言规范：当前可编译语法的权威定义，含类型、借用检查、comptime、按位访问与 native 后端。","url":"https://yan-lang.org/spec.html","inLanguage":"zh-CN","dateModified":"2026-12-03","publisher":{"@type":"Organization","name":"砚 Yan"}}</script>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="index.html">
+    <img src="assets/yan-logo.svg" alt="" width="34" height="34">
+    <span>砚 <em>Yan</em></span>
+  </a>
+  <nav>
+    <a href="index.html">首页</a>
+    <a href="tutorial.html">教程</a>
+    <a href="spec.html">规范</a>
+    <a class="gh" href="https://github.com/yan-lang-org/yan-lang">GitHub</a>
+  </nav>
+</header>
+<main class="doc">
+<h1 id="yan">砚 Yan 语言规范（当前可编译子集）</h1>
+<blockquote><p>基线：<code>yan 0.12.0</code> · <code>bin/yan.exe</code> ≈ 2,114,208 B（含真实编译时间，归一化 sha256 <code>d8fdbfae…</code>）· 2026-12-02 本文<strong>只描述现在能编译、能运行的语法</strong>。一条语法写在这里，就意味着 <code>yan check</code> 会放行。 教学版见 <code>docs/TUTORIAL.md</code>；本文是当前语言口径的权威定义。</p></blockquote>
+<hr>
+<h2 id="h-1">目录</h2>
+<ul><li>1. 词法</li><li>2. 程序结构</li><li>3. 类型</li><li>4. 运算符与优先级</li><li>5. 语句与控制流</li><li>6. 函数</li><li>7. 引用与借用</li><li>7A. 所有权：移交、借用与自动释放</li><li>8. 数组与位访问</li><li>9. struct</li><li>10. enum / match / Option / Result</li><li>11. 容器与字符串</li><li>12. 内建函数与 IO</li><li>13. 编译期求值 comptime</li><li>14. 资源管理 drop / defer</li><li>14A. 运行期检查（panic）与 <code>--debug</code></li><li>15. 多文件 use</li><li>16. 命令行</li><li>17. 诊断码</li><li>18. native 后端：可观察行为</li></ul>
+<hr>
+<h2 id="1">1. 词法</h2>
+<h3 id="1-1">1.1 标识符</h3>
+<pre><code>IDENT = (letter | "_") { letter | digit | "_" }</code></pre>
+<p>只有 ASCII 字母、数字、下划线。关键字不能作标识符。</p>
+<h3 id="1-2">1.2 关键字</h3>
+<table><thead><tr><th>分类</th><th>关键字</th></tr></thead><tbody><tr><td>声明</td><td><code>fn</code> <code>let</code> <code>mut</code> <code>struct</code> <code>enum</code> <code>use</code> <code>impl</code> <code>trait</code></td></tr><tr><td>控制</td><td><code>if</code> <code>else</code> <code>while</code> <code>loop</code> <code>for</code> <code>in</code> <code>match</code> <code>return</code> <code>break</code> <code>continue</code></td></tr><tr><td>其它</td><td><code>as</code> <code>true</code> <code>false</code> <code>char</code> <code>comptime</code> <code>defer</code></td></tr><tr><td>类型名</td><td><code>i8</code> <code>i16</code> <code>i32</code> <code>i64</code> <code>u8</code> <code>u16</code> <code>u32</code> <code>u64</code> <code>usize</code> <code>isize</code> <code>f32</code> <code>f64</code> <code>bool</code>；任意位宽 <code>iN</code>/<code>uN</code>（1≤N≤64）</td></tr><tr><td>保留（不可作函数名）</td><td><code>println</code> <code>print</code> <code>len</code></td></tr><tr><td>词法保留（当前无对应语法）</td><td><code>packed</code></td></tr></tbody></table>
+<h3 id="1-3">1.3 整数字面量</h3>
+<p>无后缀整数字面量按上下文类型定型；显式后缀（如 <code>7u64</code>、<code>7u12</code>、<code>3i7</code>）仍合法。 变量之间只允许值域完全包含的隐式扩宽；二元整数运算按安全公共类型提升；窄化与无安全公共类型的跨符号转换必须写 <code>as</code>。</p>
+<p>任意位宽整数 <code>uN</code>/<code>iN</code> 使用逻辑位宽 N；存储按 1/2/4/8 字节向上取整，<code>size_of(u12) == 2</code>。算术、比较、位访问与移位都按逻辑位宽；<code>extern</code> 边界不接受任意位宽。</p>
+<p>位拼接 <code>{a, b, ...}</code> 从左到右拼接位模式（第一段在最高位），结果类型默认 <code>uN</code>，结果位宽 = 各段逻辑位宽之和；总宽 &gt; 64 或非整数操作数报 E0030。语句开头的 <code>{</code> 仍是块，<code>Name { ... }</code> 仍是 struct 字面量。</p>
+<pre><code>42          十进制
+1_000_000   下划线可作分隔
+0xFF        十六进制（0x / 0X）
+0b1010      二进制（0b / 0B）
+0o755       八进制（0o / 0O）
+42u8        带类型后缀：i8 i16 i32 i64 u8 u16 u32 u64</code></pre>
+<p>无后缀整数字面量按上下文推断；推断不出时默认 <code>i32</code>。</p>
+<h3 id="1-4">1.4 浮点字面量</h3>
+<pre><code>3.14        1.0        1_000.5
+1e10        1.5e10     2.0E-3      3.0f32      3.0f64</code></pre>
+<p>小数点可以省略，只要带指数部分（<code>1e10</code> 是浮点字面量，实测输出 <code>1e+010</code>）。 后缀 <code>f32</code> / <code>f64</code>，默认 <code>f64</code>。</p>
+<h3 id="1-5">1.5 字符字面量</h3>
+<pre><code>'a'            单引号，恰好一个 Unicode 码点
+'中'
+'\n'           转义：\n \t \r \\ \0 \" \'
+'\x41'         两位十六进制（= 'A'）
+'\u{4E2D}'     码点转义（= '中'）</code></pre>
+<p><code>char</code> 是独立的 32 位码点类型，<strong>不是</strong> <code>u8</code>，与整数之间必须显式 <code>as</code> 互转。</p>
+<h3 id="1-6">1.6 字符串字面量</h3>
+<pre><code>"hello"
+"line\n"
+"引号 \" 与反斜杠 \\"</code></pre>
+<p>转义集合：<code>\n</code> <code>\t</code> <code>\r</code> <code>\\</code> <code>\0</code> <code>\"</code> <code>\'</code>。字符串字面量的类型是 <code>&amp;str</code>。</p>
+<h3 id="1-7">1.7 注释</h3>
+<p>两种，都不产生记号：</p>
+<pre><code class="language-yan">// 行注释，到行尾结束
+
+/* 块注释，可以跨行 */
+
+/*
+   块注释**可以嵌套**：
+   /* 内层 */
+   外层继续
+*/</code></pre>
+<table><thead><tr><th>规则</th><th>内容</th></tr></thead><tbody><tr><td>C1</td><td><code>/*</code> 与 <code>*/</code> 必须配对；<strong>支持嵌套</strong>（<code>/* /* 内层 */ 外层 */</code> 只结束内层）</td></tr><tr><td>C2</td><td>未闭合到文件末尾报 <code>E0001</code></td></tr><tr><td>C3</td><td>行注释优先：<code>// /*</code> 不开启块注释，整行都是注释文字</td></tr><tr><td>C4</td><td>注释不参与 <code>--dump-tokens</code></td></tr></tbody></table>
+<hr>
+<h2 id="2">2. 程序结构</h2>
+<h3 id="2-1">2.1 顶层项</h3>
+<p>一个 <code>.yan</code> 文件的顶层只能出现这五种项：</p>
+<pre><code class="language-yan">use util;                                 // 引入其它文件
+comptime N: i32 = 8;                      // 编译期常量
+fn main() { }                             // 函数
+struct Point { x: i32, y: i32 }           // 结构体
+enum Color { Red, Green, Blue }           // 枚举</code></pre>
+<p>项之间没有顺序要求，可以互相引用（函数、struct、enum 都先全量收集再检查）。</p>
+<h3 id="2-2">2.2 入口</h3>
+<p>可执行程序必须有 <code>fn main()</code>，无参数、无返回值：</p>
+<pre><code class="language-yan">fn main() {
+    println("hello");
+}</code></pre>
+<h3 id="2-3">2.3 ★ 分号 = 丢弃值</h3>
+<p>分号不是"语句结束符"，而是"把这个值扔掉"。</p>
+<pre><code class="language-yan">fn main() {
+    let x = {
+        let a = 10;
+        a * 2            // 没有分号 ⇒ 这是块的返回值，x = 20
+    };
+    println("{}", x);
+}</code></pre>
+<p>由此推出四条规则：</p>
+<ol><li><strong>块的值 = 最后那个不带分号的表达式</strong>；块里没有尾表达式时值为 <code>()</code>。</li><li><strong>块中间的有值表达式必须带分号</strong>，否则报 <code>E0080</code>：</li></ol>
+<pre><code class="language-yan">   fn f() -&gt; i32 {
+       let x = 1;
+       x;          // 必须写成 `x;`，否则编译器拒绝猜你想丢弃还是返回
+       x
+   }</code></pre>
+<ol><li><code>if</code> / <code>while</code> / <code>for</code> / <code>loop</code> / <code>match</code> 是块状表达式，<strong>块中间的它们可以不带分号</strong>。</li><li>分支体必须是块 <code>{ }</code>，不存在 <code>if (c) x += 1;</code> 这种单语句形式。</li></ol>
+<h3 id="2-4">2.4 块</h3>
+<p>源码里写成 <code>{ ... }</code>。一条块 = <strong>若干语句 + 一个可选的尾表达式</strong>：</p>
+<pre><code class="language-yan">{
+    let a = 1;      // 语句
+    let b = 2;      // 语句
+    a + b           // 尾表达式（不带分号）⇒ 块的值为 3
+}</code></pre>
+<p>块是表达式，可以出现在任何需要值的位置。块有独立作用域，里面的 <code>let</code> 不出来。</p>
+<blockquote><p>记法说明：<code>GRAMMAR.ebnf</code> 里的 <code>{ stmt }</code> 是 <strong>EBNF 的"重复 0 次或多次"</strong>，不是源程序的 花括号；源程序里的花括号只出现在块、字面量与类型的边界处。</p></blockquote>
+<hr>
+<h2 id="3">3. 类型</h2>
+<h3 id="3-1">3.1 内建类型总表</h3>
+<table><thead><tr><th>类型</th><th>说明</th><th>字节</th></tr></thead><tbody><tr><td><code>i8</code> <code>i16</code> <code>i32</code> <code>i64</code></td><td>有符号整数</td><td>1 / 2 / 4 / 8</td></tr><tr><td><code>u8</code> <code>u16</code> <code>u32</code> <code>u64</code></td><td>无符号整数</td><td>1 / 2 / 4 / 8</td></tr><tr><td><code>usize</code> <code>isize</code></td><td>与指针同宽（64 位平台 = 8 字节）</td><td>8</td></tr><tr><td><code>f32</code> <code>f64</code></td><td>IEEE-754 浮点</td><td>4 / 8</td></tr><tr><td><code>bool</code></td><td><code>true</code> / <code>false</code></td><td>1</td></tr><tr><td><code>char</code></td><td>Unicode 码点</td><td>4</td></tr><tr><td><code>()</code></td><td>单元类型：只有一个"空"值</td><td>0</td></tr><tr><td><code>[T; N]</code></td><td>定长数组，<code>N</code> 是编译期常量</td><td><code>N × sizeof(T)</code></td></tr><tr><td><code>packed [T; N]</code></td><td>跨字节 bitstream 紧凑数组；元素须为整数位宽类型</td><td><code>ceil(N × bits(T)/8)</code></td></tr><tr><td><code>&amp;str</code></td><td>只读字符串视图（指针 + 长度）</td><td>16</td></tr><tr><td><code>String</code></td><td>拥有的可增长字符串</td><td>24</td></tr><tr><td><code>&amp;T</code> / <code>&amp;mut T</code></td><td>引用 / 可变引用</td><td>8</td></tr><tr><td><code>Vec&lt;T&gt;</code></td><td>动态数组</td><td>24</td></tr><tr><td><code>Box&lt;T&gt;</code></td><td>堆上单个值</td><td>8</td></tr><tr><td><code>Option&lt;T&gt;</code></td><td><code>Some(v)</code> / <code>None</code></td><td>随 <code>T</code></td></tr><tr><td><code>Result&lt;T, E&gt;</code></td><td><code>Ok(v)</code> / <code>Err(e)</code></td><td>随 <code>T</code>/<code>E</code></td></tr><tr><td><code>HashMap&lt;K, V&gt;</code></td><td>键值表（插入序）</td><td>—</td></tr><tr><td><code>struct</code> / <code>enum</code> 名</td><td>用户定义</td><td>按字段累计</td></tr></tbody></table>
+<h3 id="3-2">3.2 类型写法</h3>
+<pre><code class="language-yan">let a: i32 = 1;
+let b: [i32; 3] = [1, 2, 3];
+let c: &amp;str = "hi";
+let d: String = String::from("hi");
+let e: Vec&lt;u8&gt; = Vec::new();
+let f: Option&lt;i32&gt; = Some(1);
+let g: Result&lt;i32, i32&gt; = Ok(1);
+let h: HashMap&lt;String, i32&gt; = HashMap::new();</code></pre>
+<h3 id="3-3">3.3 隐式扩宽与显式转换</h3>
+<p>无后缀整数字面量按上下文定型，显式后缀（如 <code>7u64</code>）仍合法。 变量之间只允许<strong>值域完全包含</strong>的隐式扩宽；二元整数运算按安全公共类型提升； 窄化、跨符号且无安全公共类型、<code>usize/isize</code> 与固定宽度混合时仍必须写 <code>as</code>。</p>
+<pre><code class="language-yan">let a: i32 = 1;
+let b: i64 = a;               // ✓ 值域包含
+// let c: i32 = b;            // ✗ 窄化，需要 as</code></pre>
+<p><code>as</code> 的规则：</p>
+<table><thead><tr><th>转换</th><th>语义</th></tr></thead><tbody><tr><td>宽 → 窄（<code>i64 → i8</code>）</td><td>截断，保留低位</td></tr><tr><td>窄 → 宽（<code>i8 → i64</code>）</td><td>按<strong>源类型</strong>的符号扩展（<code>u8 → i64</code> 是零扩展）</td></tr><tr><td>有符号 ↔ 无符号（同宽）</td><td>位模式不变，重新解释</td></tr><tr><td>整数 ↔ <code>f64</code>/<code>f32</code></td><td>数值转换；浮点 → 整数向零截断</td></tr><tr><td><code>char</code> ↔ 整数</td><td>按码点值</td></tr><tr><td><code>&amp;str</code> → <code>String</code></td><td>用 <code>String::from(s)</code>，不是 <code>as</code></td></tr></tbody></table>
+<h3 id="3-4">3.4 类型推断</h3>
+<p><code>let</code> 不写类型时由初值推断；推断不唯一时报错，必须标注。</p>
+<pre><code class="language-yan">let a = 1;              // i32
+let b = 1.5;            // f64
+let c = [1, 2, 3];      // [i32; 3]
+let d = "hi";           // &amp;str</code></pre>
+<h3 id="3-5">3.5 关于 <code>()</code></h3>
+<p><code>()</code> 是<strong>类型</strong>，也是<strong>零元组</strong>（0 个元素的元组，见 §3.6）。</p>
+<p>它有值（写 <code>()</code> 就是那个值），但<strong>没有存储表示</strong>：<code>let x = ();</code> 仍然是 E0002 ——C 侧它是 <code>void</code>，<code>void x = 0;</code> 是非法的。所以在源程序里 <code>()</code> 以三种形态出现：</p>
+<ol><li><strong>不写返回类型</strong>的函数：<code>fn f() { ... }</code>，返回值类型就是 <code>()</code>。</li><li><strong>无 <code>else</code> 的 <code>if</code></strong>、<code>while</code> / <code>for</code> / <code>loop</code> 语句、<code>match</code> 作语句时，表达式的类型是 <code>()</code>。</li><li><code>fn f() -&gt; () { return (); }</code> —— 显式写出零元组值（等价于裸 <code>return;</code>）。</li></ol>
+<p>由此产生一条实用规则：<strong>不要把这类表达式绑定给变量</strong>。</p>
+<pre><code class="language-yan">fn hello() { }                  // 返回 ()
+// let x = hello();             // ✗ E0002：() 不能作 let 初值
+// let y = if (true) { 1 };     // ✗ E0002：无 else 的 if 是 ()
+
+fn quiet() -&gt; () {
+    return ();                  // ✓ 显式写零元组；等价于 `return;`
+}</code></pre>
+<p>要从函数返回多个值，用元组（§3.6）——不必再包一个 struct。</p>
+<h3 id="3-6">3.6 元组与解构</h3>
+<pre><code class="language-yan">let p: (i32, i32) = (3, 4);      // 类型写法 = 字面量写法
+let q = (1, "ab", 2.5);          // 元素类型可以不同
+let one = (5,);                  // 一元元组：**尾逗号不能省**
+let u = ();                      // 不合法的绑定（见 §3.5），但 `()` 是合法表达式</code></pre>
+<table><thead><tr><th>能力</th><th>写法</th><th>说明</th></tr></thead><tbody><tr><td>类型</td><td><code>(A, B)</code></td><td><code>()</code> 就是 unit；<code>(T)</code> 只是分组，<strong>不是</strong>一元元组</td></tr><tr><td>字面量</td><td><code>(a, b)</code></td><td>元素个数与类型必须与标注一致（否则 E0002）</td></tr><tr><td>元素访问</td><td><code>p.0</code> / <code>p.1</code></td><td>下标从 0 开始；越界报 E0031</td></tr><tr><td>元素赋值</td><td><code>p.0 = 9;</code></td><td>需要 <code>let mut</code></td></tr><tr><td>作返回/参数</td><td><code>fn f(p: (i32, i32)) -&gt; (i32, i32)</code></td><td>与 struct 同一套按值语义</td></tr><tr><td>嵌套</td><td><code>((1, 2), 3)</code></td><td>外层元素访问要加括号：<code>(n.0).1</code>（<code>n.0.1</code> 会被词法吃成浮点 <code>0.1</code>）</td></tr><tr><td>放进容器</td><td><code>Vec&lt;(i32, i32)&gt;</code>、<code>HashMap&lt;(i32, i32), V&gt;</code> 键</td><td>元组是普通聚合类型，自动可用</td></tr><tr><td>解构</td><td><code>let (a, b) = f();</code></td><td>元素个数必须与元组一致（否则 E0002）；<code>mut</code> 写在<strong>每个元素前面</strong></td></tr></tbody></table>
+<pre><code class="language-yan">fn divmod(a: i32, b: i32) -&gt; (i32, i32) {
+    return (a / b, a % b);
+}
+
+fn main() {
+    let d = divmod(7, 2);
+    println("{} {}", d.0, d.1);      // 3 1
+
+    let (q, r) = divmod(7, 2);       // 解构
+    println("{} {}", q, r);          // 3 1
+
+    let (mut m, n) = (3, 4);         // 每个元素自己声明 mut
+    m = 9;
+    println("{} {}", m, n);          // 9 4
+
+    let (o,) = (5,);                 // 一元元组要带尾逗号
+    println("{}", o);                // 5
+}</code></pre>
+<p>★ <strong>解构的规矩</strong>（与 <code>(5)</code> / <code>(5,)</code> 同一套直觉）：</p>
+<ul><li><code>let (a) = e;</code> <strong>不是</strong>解构 —— <code>(a)</code> 是分组，语法错误（E0080）。一元要写 <code>(a,)</code>。</li><li><code>let () = e;</code> 没有可绑定的名字，语法错误。</li><li>元数不匹配报 <strong>E0002</strong>；右侧根本不是元组则每个名字各报一条 <strong>E0031</strong>。</li><li><strong>暂不支持</strong>：嵌套模式 <code>let ((a, b), c) = ...</code>；含堆元素的解构</li></ul>
+<p>（<code>let (s, n) = (String::from("x"), 1);</code> 报 <strong>E0065</strong>）——<code>let s = __dK._0;</code> 只是把内部指针拷出来，临时量与 <code>s</code> 各持一份会造成双重释放， 等"字段级所有权转移 / drop 记账"做完再放开。</p>
+<ul><li>解构出来的就是<strong>普通变量</strong>：借用、转移、RAII、生命周期全部按普通 <code>let</code> 走。</li></ul>
+<p>★ 实现上解构是<strong>纯语法糖</strong>：Parser 把它脱糖成 <code>let __dK = e;</code> + 每个元素一条 <code>let name = __dK._i;</code>（<code>__dK</code> 由节点下标发号， 不会与用户名字冲突）。所以 <code>--dump-ast</code> 看到的是脱糖后的形状 —— 与"元组本身显示成合成 struct"同理，那是实现形状，不是规范的一部分。</p>
+<p>★ <strong>实现上元组 = 编译器合成的匿名 struct</strong>（名字 <code>__tup_...</code>，字段 <code>_0</code>/<code>_1</code>）： 布局、值语义、拷贝、<code>Vec</code> 元素、RAII 释放全是 struct 那一套。名字只由元素类型 决定，所以两次编译产物一致；dump 与诊断里显示的是 <code>(i32, i32)</code>，不会漏出内部名字。</p>
+<p>★ <code>size_of</code> / <code>align_of</code> 对元组<strong>可用</strong>（N16 统一布局之后，<code>(i32, i32)</code> = 8/4、 <code>(u8, i64)</code> = 16/8，与 C 规则一致）—— 元组就是合成的 struct，白拿。</p>
+<p>★ <strong>一条限制</strong>：元组类型里<strong>不能出现长度待定的数组</strong>（<code>([i32; N], u8)</code> 报 E0070）： 元组的名字由元素类型拼出来，而 <code>[T; N]</code> 的 N 要到 Sema 才求出来。</p>
+<hr>
+<h2 id="3a-trait">3A. 泛型与 trait</h2>
+<h3 id="3a-1">3A.1 泛型函数</h3>
+<pre><code>fn 名字 &lt;T&gt; ( 形参列表 ) [ -&gt; 类型 ] 块</code></pre>
+<ul><li><code>&lt;T&gt;</code> 是<strong>类型参数</strong>（v1 只支持一个）</li><li>函数体内 <code>T</code> 是<strong>不透明类型</strong>：可传参 / 返回 / 绑变量；<code>x + 1</code>、<code>x.field</code>、<code>x[i]</code> 均<strong>不可</strong></li><li><strong>单态化</strong>：按实际用到的实参类型各生成一份（<code>id&lt;i32&gt;</code> ⇒ <code>id__i32</code>），同类型复用</li></ul>
+<h3 id="3a-2-struct">3A.2 泛型 struct</h3>
+<pre><code>struct 名字 &lt;T&gt; { 字段列表 }</code></pre>
+<ul><li>类型位置写 <code>名字&lt;实参&gt;</code>（如 <code>Pair&lt;i32&gt;</code>）⇒ 单态化出 <code>struct Pair__i32</code></li><li>模板本身<strong>不产生代码</strong>（字段类型是 <code>T_PARAM</code>），只有实例被发射</li><li>v1 只支持<strong>一个</strong>类型实参</li></ul>
+<h3 id="3a-3-trait">3A.3 trait 声明与实现</h3>
+<pre><code>trait 名字 { fn 方法名 ( 形参列表 ) [ -&gt; 类型 ] ; }
+
+impl trait名 for 类型 { fn 方法名 ( ... ) -&gt; 类型 块 }</code></pre>
+<ul><li>trait 里的方法<strong>只有签名</strong>（以 <code>;</code> 结尾），不写函数体</li><li><code>impl Show for Point</code> 与 <code>impl Point</code> <strong>脱糖成同一个东西</strong>：方法名都是 <code>Point_show</code></li><li>所以 <code>for</code> 只表意，<strong>不产生运行期机制</strong>（无虚表、无动态分发）</li></ul>
+<h3 id="3a-4">3A.4 约束 <code>&lt;T: Trait&gt;</code></h3>
+<pre><code>fn 名字 &lt;T: Trait&gt; ( 形参列表 ) 块</code></pre>
+<ul><li>约束<strong>v1 不校验</strong>：<code>id(42)</code> 不检查「i32 有没有 impl Show」</li><li>检查落在<strong>单态化之后</strong>（<code>Point</code> 有没有 <code>Point_show</code> 自然见分晓）</li><li>代价：错误位置指向调用点，而不是缺失的 <code>impl</code> 处</li></ul>
+<h3 id="3a-5-t">3A.5 在 <code>T</code> 上调方法（单态化时脱糖）</h3>
+<pre><code>fn shout&lt;T: Show&gt;(x: T) { let y: i32 = x.show(); }
+shout(p)      // =&gt; shout__Point 里 x.show() 被改写成 Point_show(&amp;x)</code></pre>
+<table><thead><tr><th>项</th><th>规则</th></tr></thead><tbody><tr><td>方法名</td><td><code>&lt;类型名&gt;_&lt;方法名&gt;</code>（与 <code>impl</code> 脱糖一字不差）</td></tr><tr><td>接收者</td><td>作为<strong>第一个实参</strong>，且<strong>取地址</strong>（<code>&amp;x</code>）</td></tr><tr><td>节点改写</td><td><code>N_METHOD</code> → <code>N_CALL</code>（两套后端的调用路径直接复用）</td></tr><tr><td>返回类型</td><td>按方法名在全局函数里找 <code>*_&lt;方法&gt;</code>，取它的返回类型</td></tr></tbody></table>
+<p><strong>两种接收者形态都支持</strong>：</p>
+<table><thead><tr><th>形参写法</th><th>脱糖结果</th></tr></thead><tbody><tr><td><code>x: T</code>（值）</td><td><code>Point_show(&amp;x)</code> —— 包一层取地址</td></tr><tr><td><code>x: &amp;T</code>（引用）</td><td><code>Point_show(x)</code> —— <strong>不取地址</strong>，并清掉 <code>adrf</code>（槽里存的已是指针）</td></tr></tbody></table>
+<h3 id="3a-6">3A.6 已知限制</h3>
+<table><thead><tr><th>限制</th><th>说明</th></tr></thead><tbody><tr><td><code>&lt;T: Trait&gt;</code> 不校验约束</td><td>见 §3A.4</td></tr><tr><td>用户泛型只支持 1 个类型参数</td><td><code>Pair&lt;T&gt;</code> 可以，<code>Map&lt;K,V&gt;</code> 不行</td></tr></tbody></table>
+<h3 id="3a-7-string-vec-box-rust">3A.7 所有权转移语义：<code>String</code> / <code>Vec</code> / <code>Box</code> 可以按值传（Rust 式）</h3>
+<p><strong>规则</strong>（与 Rust 一致）：</p>
+<table><thead><tr><th>操作</th><th>语义</th></tr></thead><tbody><tr><td>按值传参</td><td><strong>移交所有权</strong>（所有权转移）：调用方此处之后不能再使用该变量</td></tr><tr><td>调用方块尾</td><td><strong>不再释放</strong>它（谁接手谁负责）⇒ 不会双重释放</td></tr><tr><td>移走后使用</td><td><strong>E0063「使用了已经释放或已经交出的值」</strong></td></tr><tr><td>传 <code>&amp;T</code></td><td><strong>借用</strong>，不交出所有权，调用方之后照常可用</td></tr><tr><td>字面量 / 调用结果</td><td>全新产出，没有交出方</td></tr></tbody></table>
+<pre><code class="language-yan">fn take(s: String) { println("{}", s); }
+
+let a = String::from("hello");
+take(a);                    // 移走
+// println("{}", a);        // E0063
+
+let b = String::from("hi");
+show(&amp;b);                   // 借用
+println("{}", b);           // ✅ 仍可用</code></pre>
+<p><strong>实现要点</strong>：<code>chk_call</code> 的实参循环里对每个<strong>按值</strong>实参调 <code>mark_give</code> （它自己把关：只认 <code>N_IDENT</code>、只对含堆类型生效）。同样的标记早已用于 <code>return v</code> / <code>let b = a</code> / <code>v.push(x)</code> / <code>b = a</code>，所以整条所有权状态机是统一的。</p>
+<p>★ <code>f(String::from("x"))</code> 这种临时表达式作实参也能跑： native 会在实参位置给它一个临时槽。所有权规则本身见 <strong>§7A</strong>。</p>
+<h2 id="4">4. 运算符与优先级</h2>
+<h3 id="4-1">4.1 优先级（从高到低）</h3>
+<table><thead><tr><th>级</th><th>运算符</th><th>结合性</th></tr></thead><tbody><tr><td>1</td><td><code>()</code> <code>[]</code> <code>.</code> <code>::</code> 调用</td><td>左</td></tr><tr><td>2</td><td><code>-</code> <code>!</code> <code>~</code> <code>&amp;</code> <code>&amp;mut</code> <code>as</code></td><td>右（前缀）/ 左（<code>as</code>）</td></tr><tr><td>3</td><td><code>*</code> <code>/</code> <code>%</code></td><td>左</td></tr><tr><td>4</td><td><code>+</code> <code>-</code></td><td>左</td></tr><tr><td>5</td><td><code>&lt;&lt;</code> <code>&gt;&gt;</code></td><td>左</td></tr><tr><td>6</td><td><code>&amp;</code>（按位与）</td><td>左</td></tr><tr><td>7</td><td><code>^</code></td><td>左</td></tr><tr><td>8</td><td><code>|</code></td><td>左</td></tr><tr><td>9</td><td><code>==</code> <code>!=</code> <code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code></td><td>左</td></tr><tr><td>10</td><td><code>&amp;&amp;</code></td><td>左</td></tr><tr><td>11</td><td><code>||</code></td><td>左</td></tr><tr><td>12</td><td><code>=</code> <code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>%=</code></td><td>右</td></tr></tbody></table>
+<p>★ 最容易踩的两条：<code>&amp;</code> 在第 6 级但类型上的 <code>&amp;T</code> 是前缀；<code>as</code> 比算术<strong>高</strong>，所以 <code>a + b as i64</code> 是 <code>a + (b as i64)</code>。</p>
+<h3 id="4-2">4.2 算术</h3>
+<p><code>+</code> <code>-</code> <code>*</code> <code>/</code> <code>%</code>：整数与浮点都支持。整数运算<strong>回绕</strong>（不 trap）； 同类型结果就是该类型，混合整数按安全公共类型提升（C2），窄化仍需显式 <code>as</code>。</p>
+<p>用户自定义 struct / enum 可重载 <code>+ - * /</code> 与比较运算符。方法名固定为 <code>add/sub/mul/div/eq/ne/lt/le/gt/ge</code>，方法必须是 <code>impl Type</code> 里的<strong>两参方法</strong>（接收者 + 右操作数），按左操作数的具体类型查找 <code>Type_&lt;op&gt;</code>。 未找到时回退内建语义；<code>&amp;T</code> 接收者由方法语法自动补引用，右形参为 <code>&amp;T</code> 时右操作数也自动补引用。 v1 不支持 <code>%</code>、位运算、逻辑运算、复合赋值、内建类型重载及泛型 <code>T</code> 上的运算符分派。</p>
+<h3 id="4-3">4.3 比较</h3>
+<p><code>==</code> <code>!=</code> <code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code>，结果是 <code>bool</code>。浮点比较遵循 IEEE-754：</p>
+<pre><code class="language-yan">// -0.0 == 0.0 为 true；NaN 与任何值（含自己）都不等
+// NaN 参与 &lt; &gt; &lt;= &gt;= 一律为 false</code></pre>
+<h3 id="4-4">4.4 逻辑</h3>
+<p><code>&amp;&amp;</code> <code>||</code> <code>!</code>，操作数是 <code>bool</code>，<strong>短路求值</strong>。</p>
+<h3 id="4-5">4.5 位运算</h3>
+<p><code>&amp;</code> <code>|</code> <code>^</code> <code>~</code> <code>&lt;&lt;</code> <code>&gt;&gt;</code>：</p>
+<pre><code class="language-yan">let a = 0b1100 &amp; 0b1010;      // 8
+let b = 0b1100 | 0b0010;      // 14
+let c = 0b1100 ^ 0b1010;      // 6
+let d = 0b1010 &gt;&gt; 1;          // 5
+let e = 1 &lt;&lt; 4;               // 16</code></pre>
+<ul><li><code>&gt;&gt;</code> 对<strong>有符号</strong>类型是算术右移（符号位补齐），对<strong>无符号</strong>类型是逻辑右移。</li><li><code>~x</code> 按<strong>操作数宽度</strong>取反：<code>~0u8 == 255</code>、<code>~0i8 == -1</code>。</li><li>移位量 ≥ 位宽时结果为 <code>0</code>（有符号右移则为 <code>0</code> 或 <code>-1</code>）。</li></ul>
+<h3 id="4-6">4.6 复合赋值</h3>
+<p><code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>%=</code>，等价于 <code>x = x op rhs</code>。</p>
+<hr>
+<h3 id="4-7">4.7 赋值的两条语义</h3>
+<p><strong>一、含堆值的赋值是「转移」</strong></p>
+<pre><code class="language-yan">struct S { name: String, n: i32 }
+let mut a = S { name: String::from("aa"), n: 1 };
+let b     = S { name: String::from("bb"), n: 2 };
+
+a.name = b.name;
+println("{}", a.name);      // bb
+println("[{}]", b.name);    // []  —— b.name 已被转移（清空）
+println("{}", b.n);         // 2   —— 只动那一个字段，其他照常</code></pre>
+<ul><li>转移后源<strong>不再有效</strong>（不清空的话，块尾会 free 两次同一块缓冲）。</li><li>v1 <strong>不做</strong>「先释放目标旧值」：<code>a.name</code> 原来的值会泄漏。这是有意的取舍 ——</li></ul>
+<p><code>drop</code> 一个「可能还是栈垃圾」的槽会 free 野指针（崩溃），而泄漏不会。</p>
+<ul><li>不想转移就写构造式：<code>a.name = String::from("x")</code>（新缓冲，没有第二份所有权）。</li></ul>
+<p><strong>二、自赋值报 <code>E0071</code></strong></p>
+<pre><code class="language-yan">a.name = a.name;   // error[E0071]: 自赋值没有意义
+a = a;             // error[E0071]
+x = x;             // error[E0071]
+v[1] = v[1];       // error[E0071]
+let a = a;         // error[E0071]（右值恰好是同名标识符）
+let a = a + 1;     // ✅ 正常（真的在算新值）</code></pre>
+<p>赋值号两边是<strong>同一条路径</strong>时，整句什么也没干 —— 编译器直接报错，而不是悄悄执行。</p>
+<ul><li>★ 这是与 Rust 的<strong>有意分歧</strong>：<code>rustc</code> 把自赋值当 no-op 放过（实测</li></ul>
+<p><code>a.name = a.name</code> / <code>a = a</code> / <code>let a = a</code> 都 <code>exit=0</code>）。Yan 选择「宁可报错，也不静默」。</p>
+<ul><li>★ <code>let a = a;</code> 在 Rust 里是 <strong>shadowing</strong>（新绑定接收旧值），Yan 把「右值恰好是</li></ul>
+<p>同名标识符」这一种当成无意义语句拒掉；<code>let a = a + 1;</code> 这类常见写法不受影响。</p>
+<ul><li>★ 真正的「转移后失效」是另一条规则（<code>let b = a;</code> 之后再用 <code>a</code> ⇒ <code>E0063</code>），</li></ul>
+<p>两边一致。</p>
+<hr>
+<h2 id="5">5. 语句与控制流</h2>
+<h3 id="5-1-let">5.1 let</h3>
+<pre><code class="language-yan">let x = 1;                  // 不可变
+let mut y = 2;              // 可变
+let z: i64 = 3;             // 带类型
+y = 5;                      // ✓
+// x = 2;                   // ✗ E0020：不可变</code></pre>
+<ul><li>变量<strong>必须先初始化</strong>，没有"未初始化声明"。</li><li>可以遮蔽（shadowing）：同一作用域再 <code>let</code> 同名变量，旧变量不再可见。</li><li><code>mut</code> 只影响能否赋值，不影响所有权转移/拷贝语义。</li></ul>
+<h3 id="5-2-if-else">5.2 if / else</h3>
+<pre><code class="language-yan">if (x &gt; 0) {
+    println("正");
+} else if (x &lt; 0) {
+    println("负");
+} else {
+    println("零");
+}</code></pre>
+<p><code>if</code> 是表达式，各分支类型必须一致：</p>
+<pre><code class="language-yan">let m = if (a &gt; b) { a } else { b };</code></pre>
+<p><strong>没有 <code>else</code> 的 <code>if</code> 等价于 <code>else { }</code>，类型是 <code>()</code></strong>：</p>
+<pre><code class="language-yan">if (x &gt; 0) { println("正"); }          // ✓ 作语句（类型 ()，没人要它的值）
+// let y = if (x &gt; 0) { 1 };           // ✗ E0002：缺 else ⇒ 类型是 ()
+let z = if (x &gt; 0) { 1 } else { 0 };   // ✓ 两分支都是 i32</code></pre>
+<p>★ <code>let</code> <strong>不接受 <code>()</code> 作初值</strong>（<code>()</code> 不携带信息），所以上面两条规则叠在一起： 缺 <code>else</code> 的 <code>if</code> 既"类型是 <code>()</code>"，又"不能被绑定"，一律报 <code>E0002</code>。 想拿值就补 <code>else</code>；只想做副作用就别用 <code>let</code> 接。</p>
+<h3 id="5-3-while">5.3 while</h3>
+<pre><code class="language-yan">let mut i = 0;
+while (i &lt; 10) {
+    i += 1;
+}</code></pre>
+<h3 id="5-4-loop">5.4 loop</h3>
+<p>无限循环，<code>break</code> 可以带值：</p>
+<pre><code class="language-yan">let mut i = 0;
+let found = loop {
+    if (i == 3) { break i * 10; }
+    i += 1;
+};
+// found == 30</code></pre>
+<h3 id="5-5-for-in">5.5 for ... in</h3>
+<p>两种形态：区间与容器。</p>
+<pre><code class="language-yan">for (i in 0..5) { }        // 0,1,2,3,4（不含尾）
+for (i in 1..=5) { }       // 1,2,3,4,5（含尾）
+for (ch in chars) { }      // 遍历数组 / Vec 的元素</code></pre>
+<ul><li>区间两端可以是任意整数表达式。</li><li>循环变量在循环体内<strong>不可赋值</strong>（每轮重新绑定）。</li><li>遍历容器得到的是元素的<strong>副本</strong>（值语义）：<code>for (x in a) { x = 9; }</code> 报 <code>E0020</code>，容器本身不受影响。</li></ul>
+<h4 id="h-44">按引用遍历</h4>
+<p>加 <code>&amp;</code> / <code>&amp;mut</code> 就拿到元素的<strong>引用</strong>，<code>&amp;mut</code> 能真的改到原容器：</p>
+<pre><code class="language-yan">let a: [i32; 3] = [10, 20, 30];
+for (x in &amp;a) { println("{}", x + 0); }        // x 是 &amp;i32
+
+let mut b: [i32; 3] = [1, 2, 3];
+for (y in &amp;mut b) { y = y * 10; }              // y 是 &amp;mut i32 ⇒ 写回原数组
+println("{} {} {}", b[0], b[1], b[2]);         // 10 20 30
+
+let mut ps: [P; 2] = [...];
+for (p in &amp;mut ps) { p.x = p.x + 100; }        // struct 元素也能改字段</code></pre>
+<ul><li>语义等价于 <code>for (i in 0..len(v)) { let x = &amp;v[i]; … }</code> —— 循环变量里放的是<strong>元素地址</strong>。</li><li><code>&amp;T</code> 是<strong>自动解引用</strong>的：写 <code>x + 0</code> / <code>y = y * 10</code> / <code>p.x = …</code>，<strong>不用</strong>写 <code>*x</code>。</li><li><code>for (x in &amp;mut v)</code> 要求 <code>v</code> 是 <code>let mut</code>（否则 <code>E0020</code>）。</li><li>字符串<strong>不能</strong>按引用遍历（<code>E0030</code>）：<code>for (c in s)</code> 的 <code>c</code> 是 UTF-8 解码后的字符值，</li></ul>
+<p>容器里没有"第 i 个字符"可以指向。按值遍历照常。</p>
+<ul><li>元素本身是数组时不支持（v1）。</li></ul>
+<h3 id="5-6-break-continue">5.6 break / continue</h3>
+<pre><code class="language-yan">break;          // 跳出最内层循环
+break value;    // 跳出 loop 并带出值（仅 loop）
+continue;       // 下一轮</code></pre>
+<h3 id="5-7-match">5.7 match</h3>
+<pre><code class="language-yan">match (c) {
+    Color::Red =&gt; { println("红"); }
+    Color::Green =&gt; { println("绿"); }
+    Color::Blue =&gt; { println("蓝"); }
+}</code></pre>
+<p>规则：</p>
+<ul><li>必须<strong>穷尽</strong>（枚举的所有变体，或补 <code>_</code>）。</li><li>各分支类型必须一致；作语句时类型是 <code>()</code>。</li><li>分支体可以是表达式、块，或单条语句加逗号。</li></ul>
+<hr>
+<h2 id="6">6. 函数</h2>
+<h3 id="6-1">6.1 定义</h3>
+<pre><code class="language-yan">fn add(a: i32, b: i32) -&gt; i32 {
+    return a + b;
+}
+
+fn hello() {
+    println("hi");          // 无返回值 ⇒ 返回 ()
+}</code></pre>
+<ul><li>返回值用 <code>-&gt; T</code>；<code>return expr;</code> 提前返回。</li><li>最后一行不带分号的表达式也是返回值（见 2.3）。</li><li>参数<strong>总是按值传递</strong>（见第 7 章）。</li><li>不存在函数重载、默认参数、可变参数。</li><li>函数可以递归，也可以互相调用（定义顺序无关）。</li></ul>
+<table><thead><tr><th>类型</th><th>能作<strong>参数</strong></th><th>能作<strong>返回值</strong></th></tr></thead><tbody><tr><td>标量 / <code>bool</code> / <code>char</code> / 引用 / <code>Box</code> / struct / enum / <code>Option</code> / <code>Result</code></td><td>✓</td><td>✓</td></tr><tr><td><strong>数组 <code>[T; N]</code></strong></td><td>✓（含多维；按值拷贝）</td><td>✓（<strong>仅一维</strong>，且 <code>return</code> 只能返回变量，见下）</td></tr><tr><td><code>Vec</code> / <code>String</code></td><td>✗（<code>E0062</code>）</td><td>✓</td></tr></tbody></table>
+<p>★ 数组是值类型，传参就是整块拷贝。实现上 ≤8 字节的数组内联进参数槽，</p>
+<blockquote><p>8 字节走隐藏指针 —— 对写代码的人是透明的，<strong>被调方拿不到调用方数组的可写视图</strong></p></blockquote>
+<p>（形参也没有 <code>mut</code> 语法）。</p>
+<p>★ 一维数组可作返回值，通过 sret 把值拷到调用方给的缓冲。两条限制（都报 <code>E0030</code>）：</p>
+<pre><code class="language-yan">fn make() -&gt; [u8; 2] {
+    let mut r: [u8; 2] = [0; 2];      // ✓ 先绑到变量
+    r[0] = 7;
+    r[1] = 8;
+    return r;                         // ✓ 只能返回**变量**
+    // return [7, 8];                 // ✗ 字面量没有地址
+}</code></pre>
+<ol><li><code>return</code> 的表达式必须是<strong>标识符</strong>（数组字面量没有地址）；</li><li>只支持<strong>一维</strong>数组。</li></ol>
+<p>★ <code>Vec</code> / <code>String</code> <strong>可以按值传</strong>（所有权转移语义）：按值传 = <strong>移交所有权</strong> —— 调用方此后不能再使用它（E0063）、块尾也不再释放它（谁接手谁负责），所以不会双重释放。 只读请用 <code>&amp;T</code>（见 §3A.7）。</p>
+<h3 id="6-2">6.2 引用于参数</h3>
+<pre><code class="language-yan">fn bump(x: &amp;mut i32) {
+    x += 1;                 // 通过可变引用写穿
+}
+
+fn sum(v: &amp;Vec&lt;i32&gt;) -&gt; i32 { ... }
+fn show(s: &amp;str) { ... }</code></pre>
+<p>带引用参数时，调用方写 <code>&amp;v</code> / <code>&amp;mut v</code>。</p>
+<h3 id="6-3-impl">6.3 方法（<code>impl</code>）</h3>
+<p>给 struct / enum 挂方法。<strong>第一个形参就是接收者</strong>（<code>self</code> 不是关键字，名字随便起）：</p>
+<pre><code class="language-yan">struct Point { x: i32, y: i32 }
+
+impl Point {
+    fn norm2(p: Point) -&gt; i32 { return p.x * p.x + p.y * p.y; }
+    fn show(p: &amp;Point) -&gt; i32 { return p.x * 10 + p.y; }
+    fn bump(p: &amp;mut Point) { p.x = p.x + 1; p.y = p.y + 1; }
+}
+
+fn main() {
+    let a = Point { x: 3, y: 4 };
+    println("{} {}", a.norm2(), a.show());   // 25 34
+
+    let mut b = Point { x: 1, y: 2 };
+    b.bump();                                // 自动 `&amp;mut b`
+    println("{} {}", b.x, b.y);              // 2 3
+    println("{} {}", a.x, a.y);              // 3 4（按值接收者不动原值）
+}</code></pre>
+<p><strong>接收者怎么传，由形参类型决定</strong>：</p>
+<table><thead><tr><th>方法签名</th><th>调用 <code>x.f()</code> 等价于</th></tr></thead><tbody><tr><td><code>fn f(p: T)</code></td><td><code>T_f(x)</code> —— 按值，改不到原值</td></tr><tr><td><code>fn f(p: &amp;T)</code></td><td><code>T_f(&amp;x)</code></td></tr><tr><td><code>fn f(p: &amp;mut T)</code></td><td><code>T_f(&amp;mut x)</code>，且要求 <code>x</code> 是 <code>let mut</code>（否则 E0020）</td></tr></tbody></table>
+<ul><li>调用方<strong>不必手写</strong> <code>&amp;</code> / <code>&amp;mut</code> —— 这正是方法语法存在的意义。</li><li>方法名按 <code>Type_方法名</code> 注册；<code>impl A { fn f }</code> 与 <code>impl B { fn f }</code> 互不冲突，</li></ul>
+<p>但用户自己写一个叫 <code>A_f</code> 的函数会撞重名（E0011）。</p>
+<ul><li>v1 边界：不支持 <code>impl</code> 泛型参数，不支持给内建类型（<code>i32</code> / <code>Vec&lt;T&gt;</code>）加方法，</li></ul>
+<p>不支持在 <code>impl</code> 里写常量或关联函数（只认 <code>fn</code>）。运算符重载复用这些方法，见 §4.2。</p>
+<hr>
+<h2 id="7">7. 引用与借用</h2>
+<h3 id="7-1">7.1 取引用</h3>
+<pre><code class="language-yan">let mut x = 1;
+let r = &x;                 // 只读引用
+let m = &amp;mut x;             // 可变引用</code></pre>
+<h3 id="7-2">7.2 自动解引用</h3>
+<p><code>&amp;T</code> 参与运算、字段访问、方法调用时<strong>自动解引用</strong>，不需要写 <code>*</code>：</p>
+<pre><code class="language-yan">fn add_one(p: &amp;i32) -&gt; i32 {
+    return p + 1;           // p 自动解引用
+}</code></pre>
+<p>对 <code>&amp;mut T</code> 赋值直接写 <code>p = v;</code>，编译器写穿到被引用对象。</p>
+<h3 id="7-3">7.3 借用规则</h3>
+<table><thead><tr><th>规则</th><th>违反时</th></tr></thead><tbody><tr><td>同一时刻要么多个 <code>&amp;T</code>，要么<strong>一个</strong> <code>&amp;mut T</code></td><td>E0027</td></tr><tr><td>不能借用一个已被移走的值</td><td>E0024</td></tr><tr><td>引用的生命周期不能超过被引用者</td><td>E0025 / E0026</td></tr><tr><td>修改一个值需要它本身或引用是 <code>mut</code></td><td>E0020</td></tr></tbody></table>
+<pre><code class="language-yan">let mut v = [1, 2, 3];
+let a = &v;
+let b = &amp;mut v;             // ✗ E0027：已有共享借用</code></pre>
+<h3 id="7-4">7.4 生命周期标注</h3>
+<p>当 struct 存引用、或函数返回引用且来源不唯一时，需要标 <code>'a</code>：</p>
+<pre><code class="language-yan">struct Cursor&lt;'a&gt; {
+    p: &amp;'a i32,
+}
+
+fn make&lt;'a&gt;(x: &amp;'a i32) -&gt; Cursor&lt;'a&gt; {
+    return Cursor { p: x };
+}
+
+struct Cell&lt;'a&gt; {
+    v: &amp;'a mut i32,         // `'a` 写在 `mut` 之前
+}</code></pre>
+<p>生命周期<strong>不参与类型相等</strong>，编译期完全擦除，只用于借用检查。</p>
+<h3 id="7-5">7.5 值语义</h3>
+<p>赋值、传参、返回、放进数组/struct/Vec 都是<strong>整份值传递</strong>（<code>String</code>/<code>Vec</code>/<code>Box</code> 发生<strong>所有权转移</strong>：接管堆内存，源不再可用）。</p>
+<pre><code class="language-yan">let a = [1, 2, 3];
+let b = a;                  // 整份拷贝，改 b 不影响 a</code></pre>
+<hr>
+<h2 id="sec-7a">7A. 所有权：移交、借用与自动释放</h2>
+<blockquote><p><strong>本章是规范性的</strong>：任何 Yan 编译器都必须按这里的规则决定「谁负责释放」。 实现参考：<code>src/sema_lib.yan</code> 的 <code>Sym.left</code> / <code>Sym.how</code> 状态机 + <code>mark_give</code>。</p></blockquote>
+<h3 id="7a-1">7A.1 哪些类型有「所有权」</h3>
+<p><strong>含堆类型</strong>：<code>String</code> / <code>Vec&lt;T&gt;</code> / <code>Box&lt;T&gt;</code> / <code>HashMap&lt;K,V&gt;</code>， 以及<strong>含有这些字段的 struct / enum</strong>（递归判定，参考实现 <code>field_has_heap</code>）。</p>
+<p>这些都<strong>不是</strong> <code>Copy</code>：按值复制只做位拷（<code>String</code> 是 24 字节 <code>{data,len,cap}</code>）， 拷贝后两个变量指向<strong>同一块堆</strong> ⇒ 必须有「唯一所有者」规则，否则双重释放。</p>
+<p>标量（<code>i32</code>/<code>f64</code>/<code>bool</code>/<code>char</code>/<code>&amp;str</code>/<code>&amp;T</code>）是 <code>Copy</code>：随便复制，不涉及移交。</p>
+<h3 id="7a-2">7A.2 移交（所有权转移）发生在哪些地方</h3>
+<p><strong>按值</strong>把含堆的值交出去，就是移交。<strong>完整清单</strong>（= 参考实现的 <code>mark_give</code> 调用点）：</p>
+<table><thead><tr><th>#</th><th>语法形状</th><th>说明</th></tr></thead><tbody><tr><td>1</td><td><code>return v;</code></td><td>返回给调用方</td></tr><tr><td>2</td><td><code>let b = a;</code></td><td>绑定新变量</td></tr><tr><td>3</td><td><code>b = a;</code></td><td>赋给已存在的变量（旧值先释放）</td></tr><tr><td>4</td><td><code>f(a)</code></td><td><strong>按值传参</strong>（<code>a</code> 的类型含堆时）</td></tr><tr><td>5</td><td><code>v.push(a);</code></td><td>所有权交给容器</td></tr><tr><td>6</td><td><code>m.insert(k, v);</code></td><td>同上</td></tr></tbody></table>
+<p><strong>不算移交</strong>：<code>f(&amp;a)</code>（借用）、所有 <code>Copy</code> 类型、字面量、函数调用结果 （全新产出，没有交出方）。</p>
+<h3 id="7a-3">7A.3 移交之后</h3>
+<ol><li><strong>再次使用 ⇒ <code>E0063</code></strong>「使用了已经释放或已经交出的值」。检查点：<code>chk_ident</code>。</li><li><strong>块结束时不再释放它</strong> —— 所有权已经转移，谁接手谁负责。</li></ol>
+<pre><code class="language-yan">fn take(s: String) { println("{}", s); }
+
+let a = String::from("x");
+take(a);
+// println("{}", a);      // E0063</code></pre>
+<h3 id="7a-4-t-mut-t">7A.4 借用（<code>&amp;T</code> / <code>&amp;mut T</code>）</h3>
+<table><thead><tr><th>项</th><th>规则</th></tr></thead><tbody><tr><td>取引用 <code>&amp;x</code></td><td><strong>不交出</strong>所有权，<code>x</code> 之后照常可用</td></tr><tr><td>别名冲突</td><td>同一作用域内对同一变量两次 <code>&amp;mut</code> ⇒ <strong>E0027</strong></td></tr><tr><td>生命周期</td><td>借用的值不得比被借者活得更久；参考实现做<strong>函数级</strong>推断，不支持泛型生命周期参数</td></tr><tr><td>借用期间移交</td><td>「借出去之后再 所有权转移走」当前<strong>不报错</strong>（未做 NLL 级别的检查）</td></tr></tbody></table>
+<h3 id="7a-5-raii-drop">7A.5 自动释放（RAII / drop）</h3>
+<p><strong>每个块</strong>正常退出时，对本块内 <code>let</code> 绑定、且<strong>仍持有所有权</strong>的含堆变量， 按<strong>声明的逆序</strong>调用 drop。</p>
+<p>编译器必须保证：</p>
+<ol><li>移交过的变量（<code>left == true</code>）<strong>不得</strong>在块尾再释放；</li><li>用户显式 <code>drop(v)</code> 之后同理（记 <code>how = 1</code>），不得重复释放；</li><li><code>defer v.drop()</code> 与块尾释放<strong>只发生一次</strong>；</li><li>提前 <code>return</code> / <code>break</code> / <code>continue</code> 离开块时，<strong>同样</strong>要释放（参考实现：</li></ol>
+<p>块尾释放 + 各出口插入同一段）。</p>
+<h3 id="7a-6">7A.6 编译器最小实现清单</h3>
+<table><thead><tr><th>需要什么</th><th>参考实现</th></tr></thead><tbody><tr><td>符号上记「是否已离开」+「离开方式」</td><td><code>Sym.left: bool</code> / <code>Sym.how: usize</code>（0 未离开 / 1 drop / 2 交出）</td></tr><tr><td>移交点打标记</td><td><code>mark_give(s, p, e)</code>：<strong>自己把关</strong>（只认 <code>N_IDENT</code>、只对含堆类型生效），所以字面量/借用/标量不会被误标</td></tr><tr><td>移交后再用报 E0063</td><td><code>chk_ident</code></td></tr><tr><td>块尾按 <code>left</code> 决定是否释放</td><td><code>chk_block</code> + 自动 drop 生成</td></tr><tr><td>「含堆」递归判定</td><td><code>field_has_heap</code>（struct 要看字段，Box 要短路防无限递归）</td></tr></tbody></table>
+<p>★ <strong>不需要</strong>：引用计数、GC、运行期所有权元数据。所有权是<strong>纯编译期分析</strong>， 运行期只体现为「谁调用 free」。</p>
+<hr>
+<h2 id="8">8. 数组与位访问</h2>
+<h3 id="8-1">8.1 数组</h3>
+<pre><code class="language-yan">let a: [i32; 3] = [1, 2, 3];
+let z: [u8; 4] = [0, 0, 0, 0];
+println("{}", a[0]);            // 下标从 0 开始
+println("{}", len(a));          // 3（len 是内建函数）</code></pre>
+<ul><li>两种写法：逐个列出 <code>[1, 2, 3]</code>，或重复初始化 <code>[v; N]</code>（N 必须是<strong>编译期正整数常量</strong>）：</li></ul>
+<pre><code class="language-yan">  let a: [i32; 3] = [1, 2, 3];
+  let z: [u8; 4] = [0; 4];          // 四个 0
+  comptime N: usize = 3;
+  let v: [u8; N] = [9; N];          // 长度可来自 comptime 常量
+  let g: [[u8; 2]; 3] = [[1; 2]; 3];  // 嵌套也支持
+  let b = Buf { d: [5; 4] };        // struct 字段里的数组同样可用</code></pre>
+<p><code>[v; N]</code> 的 <code>v</code> 是<strong>一个表达式</strong>，语义是求值 N 次（<code>[mk(); 3]</code> 会调用 3 次）。 N 非正整数常量时报 <code>E0060</code>，上限 65536。</p>
+<ul><li>长度是类型的一部分，必须编译期常量。</li><li><strong>默认不做运行期检查</strong>，越界是未定义行为；<strong><code>--debug</code> 时插入边界检查</strong>，</li></ul>
+<p>越界 <code>yan_panic("index out of bounds")</code>。<code>Vec</code> 的下标<strong>始终</strong>检查（走 <code>_at</code>）。</p>
+<ul><li>数组可以整体赋值、可以作 struct 字段、可以嵌套。</li></ul>
+<h3 id="8-2">8.2 位访问（基类型是整数时）</h3>
+<pre><code class="language-yan">let x: u8 = 0b1011_0101;
+println("{}", x[0]);            // 1     取一位
+println("{}", x[3]);            // 0
+println("{}", x[7:4]);          // 0b1011 = 11   取一段 [hi:lo]</code></pre>
+<ul><li><code>x[i]</code>：第 <code>i</code> 位（0 = 最低位）。</li><li><code>x[hi:lo]</code>：闭区间，<code>lo</code> 最低、<code>hi</code> 最高。</li><li><strong>取出的一律是零扩展的无符号值</strong>：<code>(-1i16)[15:0]</code> 得 <code>65535</code>，不是 <code>-1</code>。</li><li>下标是运行期值时越界得 <code>0</code>。</li></ul>
+<h3 id="8-2b-msb-n7">8.2b 从最高位数（<code>.msb</code>，N7）</h3>
+<p><code>x[i]</code> 是 <strong>LSB0</strong>（第 0 位 = 最低位）。看协议/位图时更常按 <strong>MSB0</strong> 数 —— 加 <code>.msb</code> 后缀即可，语义就是把下标翻过来：第 <code>i</code> 位变成第 <code>bits-1-i</code> 位。</p>
+<pre><code class="language-yan">let reg: u32 = 0x8000_0001;
+println("{} {}", reg[0], reg[31]);          // 1 1     LSB0
+println("{} {}", reg.msb[0], reg.msb[31]);  // 1 1     MSB0：第 0 位是最高位
+println("{}", reg.msb[3:0]);                // 8       = [31:28]，最高 4 位</code></pre>
+<table><thead><tr><th>写法</th><th>等价于</th></tr></thead><tbody><tr><td><code>x.msb[i]</code></td><td><code>x[bits-1-i]</code></td></tr><tr><td><code>x.msb[hi:lo]</code></td><td><code>x[bits-1-lo : bits-1-hi]</code></td></tr></tbody></table>
+<ul><li><code>x.msb[i]</code> 的单 bit 下标可用运行期值；<code>x.msb[hi:lo]</code> 的两端仍必须是编译期常量，</li></ul>
+<p>否则报 <strong>E0041</strong>。常量下标越界报 <strong>E0042</strong>；运行期越界读 0 / 写跳过。</p>
+<ul><li><code>.msb</code> 是<strong>保留后缀</strong>：<code>struct</code> 里叫 <code>msb</code> 的字段会被它抢走（报 E0031）。</li></ul>
+<h3 id="8-3">8.3 位写回</h3>
+<pre><code class="language-yan">let mut reg: u16 = 0;
+reg[3:0] = 0xA;                 // 只改低 4 位，其余位不变
+reg[15] = 1;                    // 只改最高位
+
+reg.msb[3:0] = 0xA;             // MSB0 同样能写：高 4 位 = 0xA</code></pre>
+<p>读-改-写，只动指定那几位。</p>
+<h3 id="8-4">8.4 别搞混</h3>
+<p><code>x[i]</code> 是位访问还是数组下标，由<strong>基类型</strong>决定：基类型是整数 ⇒ 位访问；是 <code>[T; N]</code> / <code>Vec&lt;T&gt;</code> ⇒ 下标。</p>
+<h3 id="8-5-t">8.5 切片 <code>&amp;[T]</code></h3>
+<p>一份函数想同时接收<strong>任意长度的数组</strong>与 <code>Vec</code>，用切片：</p>
+<pre><code class="language-yan">fn sum(v: &amp;[i32]) -&gt; i32 {
+    let mut t: i32 = 0;
+    for (x in v) { t = t + x; }
+    return t;
+}
+
+fn main() {
+    let a: [i32; 3] = [1, 2, 3];
+    println("{}", sum(&amp;a));                    // 6
+
+    let mut v: Vec&lt;i32&gt; = Vec::new();
+    v.push(7); v.push(8);
+    println("{}", sum(&amp;v));                    // 15 —— 同一个函数
+}</code></pre>
+<ul><li><strong>表示</strong>是「胖指针」：<code>{ 数据指针, 长度 }</code> 两个机器字，按值传、可自由拷贝。</li><li><strong><code>&amp;[T]</code> 就是切片类型本身</strong>，不再套一层引用 —— 它天生是"借用视图"。</li><li><strong>构造只有一处</strong>：<code>&amp;arr</code> / <code>&amp;vec</code> 在<strong>期望类型是切片</strong>的地方自动转换</li></ul>
+<p>（<code>f(&amp;a)</code>、<code>let s: &amp;[i32] = &a;</code> 都行）。任意<strong>可寻址</strong>数组/Vec 表达式都可作为容器 （字段、数组元素等）；右值容器仍由 <code>&amp;</code> 的左值规则拒绝。</p>
+<ul><li>能做的事：<code>len(s)</code>（运行期值，<code>i32</code>）、<code>s[i]</code>、<code>for (x in s)</code>。</li><li>v1 边界：</li><li>切片的 <code>len</code> / 索引 / 遍历只认<strong>变量</strong>（<code>len(&amp;a)</code> 会被当成数组的 <code>len</code>，返回常量）；</li><li><strong>不做子切片</strong>（<code>s[1:3]</code> 报 <code>E0044</code>）；</li><li><strong>不做可写切片</strong> <code>&amp;mut [T]</code>（语法直接拒绝）。</li></ul>
+<p>★ 为什么值得做：没有它，<code>sum</code> 得写两遍（<code>&amp;[i32; 3]</code> 与 <code>&amp;Vec&lt;i32&gt;</code>）， 而"写库/写业务"时这种重复会迅速累积。</p>
+<hr>
+<h2 id="9-struct">9. struct</h2>
+<h3 id="9-1">9.1 声明与构造</h3>
+<pre><code class="language-yan">struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn main() {
+    let p = Point { x: 1, y: 2 };
+    println("{} {}", p.x, p.y);
+}</code></pre>
+<ul><li>字段必须全部给出，顺序无关。</li><li>没有构造函数，也没有默认值。</li><li>字段可以是数组、其它 struct、<code>String</code>、<code>Vec&lt;T&gt;</code>、引用（需生命周期）。</li></ul>
+<h3 id="9-2">9.2 字段赋值</h3>
+<pre><code class="language-yan">let mut p = Point { x: 1, y: 2 };
+p.x = 10;                       // 变量必须是 mut</code></pre>
+<h3 id="9-3">9.3 值语义</h3>
+<pre><code class="language-yan">let a = Point { x: 1, y: 2 };
+let mut b = a;                  // 整份拷贝
+b.x = 99;                       // a.x 仍是 1</code></pre>
+<h3 id="9-4-struct">9.4 struct 与引用</h3>
+<pre><code class="language-yan">struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn shift(p: &amp;mut Point, dx: i32) {
+    p.x += dx;                  // 通过引用改字段
+}
+
+fn main() {
+    let mut p = Point { x: 1, y: 2 };
+    shift(&amp;mut p, 5);
+    println("{}", p.x);         // 6
+}</code></pre>
+<hr>
+<h2 id="10-enum-match-option-result">10. enum / match / Option / Result</h2>
+<h3 id="10-1">10.1 声明</h3>
+<p>变体有两种形态：无载荷、带载荷（1 个或多个类型）。</p>
+<pre><code class="language-yan">enum Color { Red, Green, Blue }
+enum Shape { Dot, Circle(i32), Rect(i32, i32) }
+enum Tree { Leaf, Node(Box&lt;Tree&gt;, Box&lt;Tree&gt;) }</code></pre>
+<h3 id="10-2">10.2 构造</h3>
+<pre><code class="language-yan">let a = Color::Red;
+let b = Shape::Circle(5);
+let c = Shape::Rect(3, 4);</code></pre>
+<h3 id="10-3-match">10.3 match 解构</h3>
+<pre><code class="language-yan">match (s) {
+    Shape::Dot =&gt; { println("点"); }
+    Shape::Circle(r) =&gt; { println("圆 {}", r); }
+    Shape::Rect(w, h) =&gt; { println("矩形 {}x{}", w, h); }
+}</code></pre>
+<ul><li>绑定名在分支体内可见。</li><li><code>_</code> 作通配分支，必须放在最后。</li><li>必须穷尽。</li></ul>
+<h3 id="10-4-enum">10.4 enum 是值</h3>
+<pre><code class="language-yan">let a = Color::Red;
+let b = a;                      // 拷贝
+println("{}", a == b);          // true（enum 支持 == / !=）</code></pre>
+<h3 id="10-5-option-result">10.5 Option / Result</h3>
+<pre><code class="language-yan">let a: Option&lt;i32&gt; = Some(1);
+let b: Option&lt;i32&gt; = None;
+
+let c: Result&lt;i32, i32&gt; = Ok(1);
+let d: Result&lt;i32, i32&gt; = Err(-1);</code></pre>
+<p>变体载荷可含堆（<code>String</code> / <code>Vec&lt;T&gt;</code> / 含堆 struct）：</p>
+<pre><code class="language-yan">let o: Option&lt;String&gt; = Some(String::from("hi"));
+let r: Result&lt;Vec&lt;i32&gt;, String&gt; = Ok(Vec::new());</code></pre>
+<p>布局是 <code>tag@0 + payload@+8</code>，含堆时按当前 tag 释放或交出所有权。 含堆载荷的 <code>unwrap</code> / <code>expect</code> / <code>unwrap_err</code> 报 E0030，请用 <code>match</code> 取值。</p>
+<p>方法：</p>
+<table><thead><tr><th>类型</th><th>方法</th><th>说明</th></tr></thead><tbody><tr><td><code>Option&lt;T&gt;</code></td><td><code>is_some()</code> / <code>is_none()</code></td><td>判断</td></tr><tr><td></td><td><code>unwrap()</code> / <code>expect(msg)</code></td><td>标量载荷取值，<code>None</code> 时终止程序</td></tr><tr><td></td><td><code>get_or(d)</code></td><td>取值，<code>None</code> 时返回 <code>d</code></td></tr><tr><td><code>Result&lt;T,E&gt;</code></td><td><code>is_ok()</code> / <code>is_err()</code></td><td>判断</td></tr><tr><td></td><td><code>unwrap()</code> / <code>unwrap_err()</code> / <code>expect(msg)</code></td><td>标量载荷取值</td></tr></tbody></table>
+<p>取值也可以直接 <code>match</code>：</p>
+<pre><code class="language-yan">match (a) {
+    Option::Some(v) =&gt; { println("有 {}", v); }
+    Option::None =&gt; { println("无"); }
+}</code></pre>
+<h3 id="10-5b">10.5b 错误传播 <code>?</code></h3>
+<p><code>expr?</code>：<code>expr</code> 是 <code>Result&lt;T, E&gt;</code> 时，<strong>Err 就提前 <code>return</code> 整份 Result</strong>，Ok 就取出载荷 <code>T</code>。</p>
+<pre><code class="language-yan">fn parse(x: i32) -&gt; Result&lt;i32, i32&gt; {
+    if (x &lt; 0) { return Result::Err(42); }
+    return Result::Ok(x * 2);
+}
+
+fn use_it(x: i32) -&gt; Result&lt;i32, i32&gt; {
+    let v = parse(x)?;              // Err ⇒ 直接把这个 Err 返回给上层
+    return Result::Ok(v + 1);       // Ok  ⇒ v 就是载荷
+}</code></pre>
+<ul><li><code>expr</code> <strong>只求值一次</strong>（<code>f()?</code> 不会调用两遍 —— 副作用不会重复）。</li><li>三条限制（都报错，不静默失真）：</li></ul>
+<ol><li><code>?</code> 只能出现在<strong>返回 <code>Result</code> 的函数</strong>里（<code>E0030</code>）；</li><li><code>expr</code> 与所在函数的 <code>Result</code> 必须<strong>完全同型</strong>（<code>E0002</code>）：</li></ol>
+<p><code>Result&lt;i32, u8&gt;</code> 的 <code>?</code> 不能出现在返回 <code>Result&lt;i32, i32&gt;</code> 的函数里 —— v1 不做 Err 的类型转换；</p>
+<ol><li><strong>Ok 载荷必须是标量</strong>（<code>E0030</code>）。要取聚合载荷写 <code>match</code>。</li></ol>
+<ul><li><code>Option</code> <strong>没有</strong> <code>?</code>：它没有"错误值"可传播，<code>if (x.is_none()) { return None; }</code></li></ul>
+<p>本来就一样短。</p>
+<hr>
+<h2 id="11">11. 容器与字符串</h2>
+<h3 id="11-1-vect">11.1 Vec&lt;T&gt;</h3>
+<pre><code class="language-yan">let mut v: Vec&lt;i32&gt; = Vec::new();   // 元素类型必须写出来
+v.push(1);
+v.push(2);
+println("{}", v.len());             // 2
+println("{}", v[0]);                // 1
+let last = v.pop();                 // Option&lt;i32&gt;
+for (x in v) { println("{}", x); }</code></pre>
+<table><thead><tr><th>方法</th><th>签名要点</th></tr></thead><tbody><tr><td><code>len()</code></td><td>元素个数</td></tr><tr><td><code>push(x)</code></td><td>尾部追加（可变借用）</td></tr><tr><td><code>pop()</code></td><td>弹出尾部，返回 <code>Option&lt;T&gt;</code>（可变借用）</td></tr><tr><td><code>drop()</code></td><td>立即释放</td></tr></tbody></table>
+<p>把 <code>Vec</code> 传给函数用 <code>&amp;Vec&lt;T&gt;</code> 或 <code>&amp;mut Vec&lt;T&gt;</code>。</p>
+<h3 id="11-2-boxt">11.2 Box&lt;T&gt;</h3>
+<pre><code class="language-yan">let b: Box&lt;i32&gt; = Box::new(42);
+println("{}", b);                   // 42 —— 自动解箱，没有 `*` 运算符
+b.drop();                           // 立即释放</code></pre>
+<p><code>Box</code> 用来打破递归类型（见 <code>enum Tree</code>）。<strong>不存在 <code>*b</code> 这种显式解引用语法</strong>：用到值的地方自动解箱。</p>
+<h3 id="11-3-hashmapk-v">11.3 HashMap&lt;K, V&gt;</h3>
+<pre><code class="language-yan">let mut m: HashMap&lt;String, i32&gt; = HashMap::new();
+m.insert(String::from("a"), 1);
+println("{}", m.len());
+println("{}", m.get_or(String::from("a"), -1));
+println("{}", m.contains(String::from("b")));
+let v = m.get(String::from("a"));   // Option&lt;V&gt;
+let ks = m.keys();                  // Vec&lt;K&gt;，按插入序</code></pre>
+<table><thead><tr><th>方法</th><th>说明</th></tr></thead><tbody><tr><td><code>len()</code></td><td>键数</td></tr><tr><td><code>insert(k, v)</code></td><td>插入或覆盖</td></tr><tr><td><code>get(k)</code></td><td><code>Option&lt;V&gt;</code></td></tr><tr><td><code>get_or(k, d)</code></td><td><code>V</code>，缺失时返回 <code>d</code></td></tr><tr><td><code>contains(k)</code></td><td><code>bool</code></td></tr><tr><td><code>keys()</code></td><td><code>Vec&lt;K&gt;</code>，<strong>插入序</strong></td></tr></tbody></table>
+<p>键必须可比较、可哈希：整数、<code>&amp;str</code>、<code>String</code>、以及只含这些字段的 struct。</p>
+<h3 id="11-4-str-string">11.4 &amp;str 与 String</h3>
+<pre><code class="language-yan">let s: &amp;str = "hello";              // 只读视图，不拥有内存
+let t: String = String::from(s);    // 复制到堆，拥有
+let u: String = String::new();      // 空串</code></pre>
+<table><thead><tr><th>方法</th><th>适用</th><th>说明</th></tr></thead><tbody><tr><td><code>len()</code></td><td>两者</td><td><strong>字符数</strong>（不是字节数），需要扫描 UTF-8，<strong>O(n)</strong></td></tr><tr><td><code>byte_len()</code></td><td>两者</td><td><strong>字节数</strong>，直接读描述符里的长度字段，<strong>O(1)</strong></td></tr><tr><td><code>s[i]</code></td><td>两者</td><td>第 <code>i</code> 个字符，返回 <code>char</code>，O(n)</td></tr><tr><td><code>to_bytes()</code></td><td>两者</td><td><code>Vec&lt;u8&gt;</code>（会复制整串），O(n)</td></tr><tr><td><code>as_str()</code></td><td><code>String</code></td><td>借出 <code>&amp;str</code></td></tr><tr><td><code>push(c)</code> / <code>push_str(s)</code></td><td><code>String</code></td><td>追加字符 / 字符串</td></tr><tr><td><code>push_raw_byte(b)</code></td><td><code>String</code></td><td>追加一个 <code>u8</code>。★ 不做 UTF-8 校验，拼出非法序列由调用者负责（见 §11.5）。原名 <code>push_byte</code>（N14 改名，<code>raw</code> 表示"原样字节"）</td></tr><tr><td><code>push_bytes(&amp;v)</code></td><td><code>String</code></td><td>追加一整段字节（<code>v: Vec&lt;u8&gt;</code>）。实参约定同 <code>String::from_bytes</code>：<code>&amp;v</code> 借用，传值报 E0063。★ 不做 UTF-8 校验</td></tr><tr><td><code>contains(x)</code></td><td><code>String</code></td><td>子串判断</td></tr><tr><td><code>String::from(s)</code></td><td>—</td><td><code>&amp;str</code> → <code>String</code></td></tr><tr><td><code>String::from_bytes(v)</code></td><td>—</td><td><code>Vec&lt;u8&gt;</code> → <code>String</code>（不校验 UTF-8）</td></tr><tr><td><code>String::from_hex(s)</code></td><td>—</td><td>十六进制串 → <code>String</code></td></tr></tbody></table>
+<p>比较：<code>==</code> <code>!=</code> <code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code> 都可用（按码点逐字符比较）。</p>
+<h3 id="11-5-char-string-utf-8">11.5 编码：<code>char</code> 是码点，<code>String</code> 是 UTF-8</h3>
+<p>这是必须理解的一条，否则会写出 O(n²) 的代码：</p>
+<table><thead><tr><th>项</th><th>表示</th><th>宽度 / 复杂度</th></tr></thead><tbody><tr><td><code>char</code></td><td>Unicode <strong>码点</strong>（相当于 <code>u32</code>）</td><td>定长 4 字节</td></tr><tr><td><code>&amp;str</code> / <code>String</code></td><td><strong>UTF-8 字节序列</strong></td><td>变长（1–4 字节/字符）</td></tr><tr><td><code>s.len()</code></td><td>字符数</td><td><strong>O(n)</strong>：要逐字节解码才能数出字符</td></tr><tr><td><code>s[i]</code></td><td>第 <code>i</code> 个字符</td><td><strong>O(n)</strong>：每次从头扫描</td></tr><tr><td><code>s.to_bytes()</code></td><td><code>Vec&lt;u8&gt;</code></td><td>O(n)，字节数 = <code>.len()</code></td></tr></tbody></table>
+<p>由此得出三条实践规则：</p>
+<pre><code class="language-yan">// ✗ 不要这样遍历：每个 s[i] 都从头扫，整体 O(n²)
+for (i in 0..s.len()) { println("{}", s[i]); }
+
+// ✓ 要字节就转一次
+let bs = s.to_bytes();
+for (i in 0..bs.len()) { println("{}", bs[i]); }</code></pre>
+<ul><li><code>len()</code> 的语义是<strong>字符数</strong>，不是内存字节数；要字节长度用 <code>byte_len()</code>（O(1)，不用复制）。</li><li><code>push_raw_byte(b)</code> / <code>push_bytes(&amp;v)</code> 直接往 UTF-8 缓冲里塞字节，<strong>不校验</strong>它们是否构成合法编码 —— 用于手工拼字节流；普通文本用 <code>push(c)</code> / <code>push_str(s)</code>。</li><li>存储编码固定为 UTF-8（与文件、终端、网络一致），不提供 UCS-4 存储。</li></ul>
+<pre><code class="language-yan">fn main() {
+    let s = "hi";
+    println("{} {}", s.len(), s[0]);
+    let mut t = String::from(s);
+    t.push_str("!");
+    println("{}", t.as_str());
+}</code></pre>
+<p>拼字节流用 <code>push_raw_byte</code> / <code>push_bytes</code>（两者都<strong>不校验</strong> UTF-8）：</p>
+<pre><code class="language-yan">fn main() {
+    let mut s = String::from("hi");
+    s.push_raw_byte(0x21);          // '!'：原样一个字节
+    let b = "中".to_bytes();
+    s.push_bytes(&amp;b);               // 整段追加：「中」的三个字节
+    println("{}", s.byte_len());    // 6（字节数，O(1)）
+    println("{}", s.len());         // 4（字符数）
+    println("{}", s.as_str());      // hi!中
+}</code></pre>
+<hr>
+<h2 id="12-io">12. 内建函数与 IO</h2>
+<h3 id="12-1">12.1 输出</h3>
+<pre><code class="language-yan">println("x = {}", x);               // 带换行
+print("x = {}", x);                 // 不带换行</code></pre>
+<ul><li>占位符只有 <code>{}</code>，按参数顺序替换，个数必须与参数一致。</li><li>支持的类型：整数、浮点、<code>bool</code>、<code>char</code>、<code>&amp;str</code>、<code>String</code>，以及用户 enum 的可取址左值（打印变体名，如 <code>Green</code>；v1 不打印载荷）。</li><li>浮点默认按 <code>%g</code> 风格打印（6 位有效数字，必要时切科学记数法）。</li></ul>
+<pre><code class="language-yan">println("{} {} {}", 1, 2.5, true);
+println("{}", 'A');</code></pre>
+<h3 id="12-2-len">12.2 len</h3>
+<p><code>len(...)</code> 是内建<strong>函数</strong>，只接受数组：</p>
+<pre><code class="language-yan">let a = [1, 2, 3];
+println("{}", len(a));          // 3</code></pre>
+<p>数组长度是<strong>类型的一部分</strong>（<code>[T; N]</code> 里的 <code>N</code>），所以 <code>len(数组)</code> 是编译期常量， 可以直接当数组长度、或作 <code>comptime</code> 初值：</p>
+<pre><code class="language-yan">fn main() {
+    let a = [1, 2, 3];
+    let b: [i32; len(a)] = [7, 8, 9];   // ✓ 长度直接写 len(a)
+    comptime N: usize = len(a);         // ✓ 也可作 comptime 初值
+    println("{} {}", len(b), N);        // 3 3
+}</code></pre>
+<blockquote><p>数组长度位置<strong>不能</strong>写 <code>comptime (...)</code>（报 <code>E0060</code>），只能是常量表达式或 <code>len(数组)</code>。</p></blockquote>
+<p><code>&amp;str</code> / <code>String</code> / <code>Vec&lt;T&gt;</code> 用<strong>方法</strong>形式 <code>.len()</code>：</p>
+<pre><code class="language-yan">let s = "abc";
+let t = String::from("abc");
+let mut v: Vec&lt;i32&gt; = Vec::new();
+println("{} {} {}", s.len(), t.len(), v.len());</code></pre>
+<h3 id="12-2b-size-of-align-of">12.2b size_of / align_of</h3>
+<p>参数可以是<strong>类型</strong>或<strong>表达式</strong>，编译期求值，返回 <code>usize</code>（C 风格 <code>sizeof</code>：表达式的静态类型大小，复杂类型如 <code>Vec</code> 只算自身 24 字节头，不含堆数据）：</p>
+<pre><code class="language-yan">println("{}", size_of(i32));        // 4
+println("{}", align_of(u64));       // 8
+println("{}", size_of([u16; 8]));   // 16
+println("{}", align_of([u16; 8]));  // 2
+let a: [u32; 10] = ...;
+println("{}", size_of(a));          // 40，表达式自动推导类型
+let v: Vec&lt;u32&gt; = Vec::new();
+println("{}", size_of(v));          // 24（Vec 头，不含堆数据）
+println("{}", size_of(&amp;str));       // 16（ptr + len）
+println("{}", size_of(String));     // 24（ptr + len + cap）
+
+struct S { a: u8, b: u32 }          // a@0，b 要 4 对齐 ⇒ b@4
+println("{} {}", size_of(S), align_of(S));   // 8 4</code></pre>
+<table><thead><tr><th>支持</th><th>不支持（报 <code>E0070</code>）</th></tr></thead><tbody><tr><td>标量、<code>bool</code>、<code>char</code>、<code>()</code>、数组、引用、<code>&amp;str</code>、<code>String</code>、<code>Vec</code>、<code>Box</code>、<strong><code>struct</code></strong></td><td><strong><code>enum</code> / <code>Option</code> / <code>Result</code></strong></td></tr></tbody></table>
+<p>★ <strong>struct 的布局规则按 C ABI 布局</strong>： 每个字段按<strong>自身对齐</strong>放置（中间填洞），整体大小补齐到<strong>最大对齐</strong>的倍数。</p>
+<pre><code>struct { a: u8, b: u32 }        → a@0, b@4, size 8,  align 4
+struct { a: u8, b: i64, c: u8 } → a@0, b@8, c@16, size 24, align 8
+struct { x: u16, y: u8 }        → x@0, y@2, size 4,  align 2</code></pre>
+<p><strong><code>packed [T; N]</code></strong>：跨字节 bitstream，元素 <code>i</code> 占 <code>[i*w, i*w+w)</code> 位（bit 0 = LSB）， 整体 <code>ceil(N*w/8)</code> 字节、对齐 1；下标读写、按值传参/返回、整体赋值与按值遍历可用； 元素不可寻址，不允许 struct 字段与复合赋值。</p>
+<p><strong><code>packed struct</code></strong>：字段<strong>紧挨着</strong>排、整体对齐 1、末尾不补齐。 用在"要和线上格式 / C 侧结构体逐字节对齐"的场合。</p>
+<pre><code class="language-yan">packed struct Header { kind: u8, len: u32, flags: u8 }
+
+println("{} {}", size_of(Header), align_of(Header));   // 6 1（不打包是 12/4）</code></pre>
+<p>★ 嵌套也照常：<code>struct Outer { tag: u8, h: Header, n: u32 }</code> ⇒ <code>tag@0, h@1（6 字节）, n@7</code> ⇒ 11，补齐到 Outer 的 4 对齐 ⇒ <strong>12</strong>。</p>
+<p><strong><code>struct S align(N)</code></strong>：把类型的对齐<strong>提高到</strong> N。</p>
+<pre><code class="language-yan">struct B align(8) { x: u8 }
+
+println("{} {}", size_of(B), align_of(B));   // 8 8（不写 align 是 1/1）
+
+struct Outer { t: u8, b: B, n: u32 }
+println("{} {}", size_of(Outer), align_of(Outer));   // 24 8 —— b 真的落在 @8</code></pre>
+<ul><li><strong>N 必须是 2 的幂，且 N ≤ 4096</strong>；否则报 <code>E0030</code>。</li><li><strong>只提高、不降低</strong>：N 比结构体的自然对齐还小 ⇒ <code>E0030</code>（写 <code>align</code> 的意图就是提高，</li></ul>
+<p>写小了是笔误；要降低对齐请用 <code>packed</code>）。</p>
+<ul><li><code>packed</code> 与 <code>align</code> <strong>不能同时写</strong>（<code>E0030</code>）：<code>#pragma pack(1)</code> 会把 union 的</li></ul>
+<p><strong>整体对齐</strong>压回 1（成员偏移顶得住，整体对齐顶不住）。</p>
+<ul><li>语义是<strong>真的</strong>：<code>size_of</code> 补齐到 N 的倍数，<code>align_of</code> 就是 N，嵌套时内层字段</li></ul>
+<p>按 N 对齐，数组步长也跟着走（实测 <code>align(16)</code> / <code>align(32)</code> 都对）。 ★ <code>enum</code> / <code>Option</code> / <code>Result</code> 仍不支持：它们是「tag@0 + 载荷@+8」，载荷内部 还没统一到 C 规则，此时给出任何数字都会与其中一端不符 —— 宁可报错，不说错话。</p>
+<p>可以参与编译期求值：</p>
+<pre><code class="language-yan">comptime N: usize = size_of([u8; 4]);
+let a: [u8; size_of(u32)] = [0; 4];
+let v: [u32; 10] = [0; 10];
+comptime M: usize = size_of(v);   // 表达式式：按 v 的静态类型算，结果 40</code></pre>
+<h3 id="12-2c-n6">12.2c 端序（N6）</h3>
+<p>五个<strong>纯函数</strong>内建。<strong>不做存储修饰</strong>（没有 <code>u16 be</code> 这种类型）：C 只有主机端序， 带端序标记的类型传给 C 就是冲突，所以只在"要字节"的那一刻显式转换。</p>
+<pre><code class="language-yan">let x: u32 = 0x01020304;
+
+let be = to_be_bytes(x);        // [u8; 4] = [1, 2, 3, 4]
+let le = to_le_bytes(x);        // [u8; 4] = [4, 3, 2, 1]
+
+let buf: [u8; 4] = [0x00, 0x00, 0x12, 0x34];
+let port = from_be_bytes(buf);  // u32 = 4660
+let sp = from_be_bytes(buf) as i32;   // 要有符号就显式 as
+
+println("{}", bswap32(x));      // 0x04030201</code></pre>
+<table><thead><tr><th>函数</th><th>实参</th><th>结果</th></tr></thead><tbody><tr><td><code>to_be_bytes</code> / <code>to_le_bytes</code></td><td><code>u16/u32/u64/i16/i32/i64</code></td><td><code>[u8; N]</code>，N = 2/4/8</td></tr><tr><td><code>from_be_bytes</code> / <code>from_le_bytes</code></td><td><code>[u8; N]</code>（N = 2/4/8）</td><td><code>u16/u32/u64</code>（<strong>恒无符号</strong>）</td></tr><tr><td><code>bswap16/32/64</code></td><td>对应宽度的整数</td><td>同类型</td></tr><tr><td><code>bitrev16/32/64</code></td><td>对应宽度的整数</td><td>同类型（<strong>位序整个翻过来</strong>）</td></tr></tbody></table>
+<pre><code class="language-yan">let x: u32 = 1;
+println("{}", bitrev32(x));     // 2147483648（位序整个翻过来）
+println("{}", bitrev16(bitrev16(x as u16)));   // 1（两次反转回到原值）</code></pre>
+<ul><li><code>bitrevN</code> 是<strong>位序</strong>反转（第 0 位 ↔ 第 N-1 位），与 <code>bswapN</code> 的<strong>字节序</strong>反转不同：</li></ul>
+<p><code>bitrev16(0x00FF)</code> = <code>0xFF00</code>，而 <code>bswap16(0x00FF)</code> = <code>0xFF00</code> 只是碰巧相同； <code>bitrev16(0x1234)</code> = <code>0x2C48</code>，<code>bswap16(0x1234)</code> = <code>0x3412</code>。</p>
+<ul><li><strong>只接受 16/32/64 位整数</strong>：8 位没有端序可言，浮点不行（都报 <code>E0030</code>）。</li></ul>
+<p>裸字面量（<code>bitrev16(0x1234)</code>）会被定成 <code>i32</code> ⇒ 宽度不符报 <code>E0030</code>，先绑到带类型的变量。</p>
+<ul><li><code>bswap32(x: u16)</code> 是<strong>笔误</strong>不是转换 ⇒ <code>E0030</code>；要转换就写 <code>bswap32(x as u32)</code>。</li><li><code>from_*</code> 的宽度由<strong>数组长度</strong>决定，其它长度报 <code>E0030</code>；结果恒为无符号。</li><li><code>from_*</code> 的实参要是<strong>已经定型的 <code>[u8; N]</code> 值</strong>：<code>from_be_bytes([0, 0, 0x12, 0x34])</code></li></ul>
+<p>这种右值字面量会先被定成 <code>[i32; 4]</code> ⇒ 先 <code>let b: [u8; 4] = [...];</code> 再传。</p>
+<ul><li>内存布局一律按<strong>主机端序</strong>；要固定字节排布就在读写两端各用一次上面的函数。</li><li><strong>暂不能用于 <code>comptime</code></strong>（报 <code>E0050</code>）。</li></ul>
+<h3 id="12-3">12.3 文件</h3>
+<pre><code class="language-yan">let ok = File::exists("a.txt");            // bool
+File::write("a.txt", "hello");             // 写整个文件
+let s = File::read("a.txt");               // 读成 String</code></pre>
+<h3 id="12-4">12.4 命令行参数与环境变量</h3>
+<pre><code class="language-yan">let n = Args::count();                     // 参数个数（含程序名，无额外参数时为 1）
+let a = Args::at(0);                       // 第 0 个参数，String
+let p = Env::get("PATH");                  // 环境变量，缺失时返回空串</code></pre>
+<h3 id="12-5">12.5 其它</h3>
+<pre><code class="language-yan">let code = Sys::run("cmd");                // 执行命令，返回退出码 i32
+exit(0);                                   // 立即结束进程（只能当语句用）</code></pre>
+<hr>
+<h2 id="13-comptime">13. 编译期求值 comptime</h2>
+<h3 id="13-1">13.1 编译期常量</h3>
+<pre><code class="language-yan">comptime W: i32 = 4;
+comptime H: i32 = 2;
+comptime N: i32 = 8;
+comptime KB: i64 = 1024;
+comptime AREA: i32 = W * H;         // 可以引用其它 comptime 常量</code></pre>
+<p>初值必须是<strong>编译期可算</strong>的表达式：字面量、算术、其它 comptime 常量、纯函数调用、<code>len(数组)</code>。</p>
+<p><code>comptime</code> 可以写在顶层（项位置），也可以写在函数体里。函数<strong>不需要</strong>任何编译期标记，同一个函数既能被编译期求值，也能在运行期调用：</p>
+<pre><code class="language-yan">fn pow2(n: i32) -&gt; i64 {
+    if (n &lt;= 0) { 1 } else { 2 * pow2(n - 1) }
+}
+
+comptime N: i32 = 8;
+comptime AREA: i32 = 4 * 2;
+
+fn main() {
+    comptime KB: i64 = pow2(10);        // 编译期调用普通函数
+    println("{} {} {}", N, AREA, KB);   // 8 8 1024
+}</code></pre>
+<h3 id="13-2">13.2 编译期分支</h3>
+<pre><code class="language-yan">comptime HAS_FPU: bool = false;
+
+fn main() {
+    comptime if (HAS_FPU) {
+        println("有 FPU");
+    } else {
+        println("无 FPU");
+    }
+}</code></pre>
+<p>未选中分支按位置分：语句位置只解析（可引用别的平台才有的符号）， 表达式位置两支都过类型检查 —— 死分支不会腐烂。</p>
+<h3 id="13-3">13.3 编译期表达式</h3>
+<pre><code class="language-yan">let a = comptime (1 + 2 * 3);       // 直接算出 7</code></pre>
+<p>用途：让常量折叠发生在编译期；数组长度位置写常量表达式 <code>N * 2</code>，不写 <code>comptime (...)</code>。</p>
+<hr>
+<h2 id="14-drop-defer">14. 资源管理 drop / defer</h2>
+<h3 id="14-1">14.1 自动释放</h3>
+<p><code>String</code> / <code>Vec</code> / <code>Box</code> / <code>HashMap</code> 在离开作用域时自动释放，不需要手动管理。</p>
+<pre><code class="language-yan">fn f() {
+    let v: Vec&lt;i32&gt; = Vec::new();   // 函数返回时自动释放
+}</code></pre>
+<h3 id="14-2">14.2 提前释放</h3>
+<pre><code class="language-yan">let b: Box&lt;i32&gt; = Box::new(1);
+b.drop();                   // 立即释放，之后不能再使用</code></pre>
+<h3 id="14-3-defer">14.3 defer</h3>
+<p><code>defer</code> 把一次调用推迟到<strong>当前作用域结束时</strong>执行，按后进先出顺序：</p>
+<pre><code class="language-yan">fn f() {
+    let b: Box&lt;i32&gt; = Box::new(1);
+    defer b.drop();         // 函数返回前执行
+    println("{}", b);       // 自动解箱
+}</code></pre>
+<hr>
+<h2 id="sec-14a">14A. 运行期检查（panic）与 <code>--debug</code></h2>
+<blockquote><p><strong>规范性</strong>：下表里的错误必须被检测，且必须按<strong>这里的消息 / 流 / 退出码</strong>报出。</p></blockquote>
+<h3 id="14a-1">14A.1 总表</h3>
+<table><thead><tr><th>触发</th><th>何时检查</th><th>stderr 上的一行</th><th>退出码</th></tr></thead><tbody><tr><td><code>a / 0</code>、<code>a % 0</code>（<strong>整数</strong>）</td><td><strong>仅 <code>--debug</code></strong></td><td><code>yan: panic: division by zero</code></td><td>1</td></tr><tr><td><code>arr[i]</code> 越界（定长数组）</td><td><strong>仅 <code>--debug</code></strong></td><td><code>yan: panic: index out of bounds</code></td><td>1</td></tr><tr><td><code>v[i]</code> / <code>v[i] = x</code> 越界</td><td><strong>始终</strong></td><td><code>yan: panic: Vec_i32: index out of range</code></td><td>1</td></tr><tr><td><code>v.pop()</code> / <code>v.pop_at(i)</code> 空</td><td><strong>始终</strong></td><td><code>yan: panic: Vec_i32: pop from empty vector</code></td><td>1</td></tr><tr><td><code>s[i]</code>（<code>&amp;str</code> / <code>String</code>）越界</td><td><strong>始终</strong></td><td><code>yan: panic: str: index out of range</code></td><td>1</td></tr><tr><td><code>unwrap()</code> 遇上 <code>None</code> / <code>Err</code></td><td>始终</td><td><code>yan: panic: &lt;类型&gt;: unwrap on empty</code></td><td>1</td></tr><tr><td><code>unwrap_err()</code> 遇上 <code>Ok</code></td><td>始终</td><td><code>yan: panic: &lt;类型&gt;: unwrap_err on Ok</code></td><td>1</td></tr></tbody></table>
+<p><strong>统一格式</strong>：<code>yan: panic: &lt;原因&gt;</code> 写 <strong>stderr</strong>（带换行），随后 <code>exit(1)</code>。</p>
+<p>★ 浮点 <code>0.0</code> <strong>不检查</strong>（结果是 <code>inf</code> / <code>NaN</code>，保持 IEEE 语义）。 ★ 消息里的 <code>&lt;类型&gt;</code> 是<strong>单态化后的名字</strong>（<code>Vec_i32</code>、<code>Vec_String</code>…）。</p>
+<h3 id="14a-2-debug">14A.2 <code>--debug</code> 的语义</h3>
+<pre><code>yan run   prog.yan --debug
+yan build prog.yan --debug</code></pre>
+<p><code>--release</code> 是默认模式的显式别名，与不传模式参数完全等价：</p>
+<pre><code>yan run   prog.yan --release
+yan build prog.yan --release</code></pre>
+<p>两种模式不能同时使用；同时给出 <code>--debug</code> 与 <code>--release</code> 时 CLI 报参数错误。</p>
+<table><thead><tr><th>项</th><th>规则</th></tr></thead><tbody><tr><td>默认（不加）</td><td>除零与数组越界<strong>不检查</strong>：除零是 UB（x86 上直接 <code>#DE</code>），越界会读到相邻内存</td></tr><tr><td><code>--debug</code></td><td>打开上面两项</td></tr><tr><td><code>Vec</code> / <code>pop</code> / <code>str</code> 三项</td><td><strong>不受开关影响，始终检查</strong></td></tr><tr><td>默认模式的产物</td><td><strong>由 <code>golden</code> / <code>native_cmp</code> 守护</strong>，改变行为要有快照和用例</td></tr></tbody></table>
+<p>编译器实现要求：<code>--debug</code> 要一路传到 native 代码发射（参考实现：<code>S.dbg</code> → <code>Ncg.dbg</code>）。</p>
+<h3 id="14a-3">14A.3 编译期可判定的越界</h3>
+<p><code>arr[5]</code>（长度 3、下标是<strong>字面量</strong>）在 <code>--debug</code> 下仍按<strong>运行期</strong>检查处理， <strong>不发编译错误</strong>。当前不打算前置成诊断。</p>
+<h3 id="14a-4">14A.4 整数溢出：<strong>有意不检查</strong></h3>
+<p>整数溢出按<strong>二进制回绕</strong>（等价 C 的 <code>-fwrapv</code>），任何模式下都不 panic。</p>
+<p>理由：位运算与嵌入式场景依赖回绕；且「同一程序在 debug/release 下语义不同」 本身就会埋 bug。用例：<code>tests/cases/wrap.yan</code>。</p>
+<h3 id="14a-5-yan-project">14A.5 <code>yan project</code> 工程协议</h3>
+<pre><code class="language-bash">yan --debug project app.pro.yan --target=x64 --ci
+yan project --release --target x64 app.pro.yan
+yan project app.pro.yan --out-dir dist --target x64</code></pre>
+<ul><li><code>yan.exe</code> 只消费自己认识的命令与开关；<code>--debug</code> / <code>--release</code> 可在命令前后。</li><li><code>yan project</code> 的驱动 exe 放在工程文件旁的隐藏 <code>.yan/_proj.exe</code>；它不是工程产物，只是编译器运行 <code>.pro.yan</code> 的中间驱动，每次都会重新生成。</li><li><code>--out-dir &lt;目录&gt;</code> 是编译器开关，优先于工程文件里的 <code>p.set_out_dir()</code>；目标产物默认按 <code>build/debug</code> / <code>build/release</code> 分离。</li><li>其余参数原样转发给 <code>_proj.exe</code>，再由 <code>.pro.yan</code> 读取；工程文件按 <code>.pro.yan</code> 后缀识别，因此可写在参数前或参数后。</li><li><code>project_new()</code> 自动读取 <code>--debug</code> / <code>--release</code> / <code>--out-dir</code>，默认 release。</li><li>工程脚本可用 <code>project_debug(&amp;p)</code>、<code>project_flag(&amp;p, "ci")</code>、</li></ul>
+<p><code>project_arg(&amp;p, "target")</code>、<code>project_args(&amp;p)</code> 获取参数。</p>
+<ul><li><code>lib/build.yan</code> 当前提供 <code>p.dep(path)</code>：父工程构建完成后递归执行 <code>yan project "path"</code>。子工程不继承父工程的模式、输出目录和自定义参数；父工程无变更提前返回时，本轮不会递归子工程。当前没有 DAG 排序、循环检测、并行构建、库产物清单或父子产物自动链接。</li><li><code>lib::x</code> 与 <code>std::x</code> 从 <code>yan.exe</code> 真实路径推导的 sysroot 解析：<code>lib/x.yan</code> / <code>lib/std/x.yan</code>。</li><li>命令行采用 W 版 Win32 API 与代码页转换统一成 UTF-8；中文目录、中文工程名、含空格的路径均可用。</li><li>构建模式与自定义参数进入 <code>config_fingerprint</code>；变化会触发重编。</li></ul>
+<hr>
+<h2 id="15-use">15. 多文件 use</h2>
+<pre><code class="language-yan">use util;                   // 引入同目录的 util.yan
+use calc::ops;              // 引入 calc/ops.yan</code></pre>
+<p>被引入文件里的 <code>fn</code> / <code>struct</code> / <code>enum</code> / <code>comptime</code> 项进入当前作用域，无需前缀。</p>
+<pre><code>src/
+  main.yan       use util;
+  util.yan       fn helper() -&gt; i32 { return 1; }</code></pre>
+<p><code>use</code> 必须写在文件顶部的项位置。</p>
+<hr>
+<h2 id="16">16. 命令行</h2>
+<pre><code class="language-bash">yan run   prog.yan                 # 编译并运行（默认 release）
+yan build prog.yan                 # 只编译，产出 build/prog.exe（默认 release）
+yan run   prog.yan --release       # 显式 release 运行
+yan build prog.yan --release       # 显式 release 构建
+yan run   prog.yan --debug         # debug 运行（见 §14A.2）
+yan build prog.yan --debug         # debug 构建
+yan check prog.yan                 # 只做词法/语法/语义检查
+yan check prog.yan --syntax-only  # 只做词法/语法检查，不展开模块、不跑 sema
+yan --dump-tokens prog.yan         # 词法记号
+yan --dump-ast prog.yan            # 抽象语法树
+yan --dump-types prog.yan          # 表达式类型
+yan --dump-diags prog.yan          # 诊断信息
+yan --debug project app.pro.yan    # debug 工程构建（模式也可写在 project 后）
+yan project --release --target x64 app.pro.yan
+                                   # 编译器不认识的参数原样传给工程；工程路径可后置
+yan project app.pro.yan --out-dir dist --target x64
+yan --version</code></pre>
+<p>Windows 终端编码：</p>
+<ul><li>Yan 源码、内部 <code>String</code> 和 <code>println</code> 输出都是 UTF-8；<code>chcp</code> 只改变终端如何显示这些字节，不改变源码编码。</li><li><code>cmd.exe</code> 在实测中可直接显示中文。</li><li>Windows PowerShell 建议在同一条命令里先切 UTF-8 再运行：</li></ul>
+<pre><code class="language-powershell">chcp 65001 &gt; $null; .\bin\yan.exe --version</code></pre>
+<p>分两次输入有时不会及时刷新 PowerShell 对原生程序输出的理解；同一行执行最稳。重定向到文件时字节本身仍是 UTF-8，不需要 <code>chcp</code>。</p>
+<p>退出码：</p>
+<table><thead><tr><th>场景</th><th>码</th></tr></thead><tbody><tr><td>成功</td><td><code>0</code></td></tr><tr><td>编译错误（诊断见 §17）</td><td><code>1</code></td></tr><tr><td>运行期 panic（§14A.1）</td><td><code>1</code>，消息在 <strong>stderr</strong></td></tr><tr><td>用户 <code>exit(n)</code></td><td><code>n</code></td></tr></tbody></table>
+<hr>
+<h2 id="17">17. 诊断码</h2>
+<table><thead><tr><th>码</th><th>含义</th></tr></thead><tbody><tr><td><code>E0001</code></td><td>词法错误（非法字符、字面量格式错）</td></tr><tr><td><code>E0002</code></td><td>类型不匹配 / 参数个数或类型不符</td></tr><tr><td><code>E0004</code></td><td>值不能这样用（如把 <code>()</code> 绑定给 <code>let</code>）</td></tr><tr><td><code>E0010</code></td><td>类型没有这个成员或方法</td></tr><tr><td><code>E0011</code> <code>E0012</code> <code>E0013</code></td><td>字段 / 变体 / 构造相关错误</td></tr><tr><td><code>E0020</code></td><td>需要 <code>mut</code> 才能修改</td></tr><tr><td><code>E0021</code>–<code>E0028</code></td><td>借用与生命周期相关（含 E0027 别名冲突）</td></tr><tr><td><code>E0030</code>–<code>E0032</code></td><td>数组 / 下标相关</td></tr><tr><td><code>E0040</code>–<code>E0044</code></td><td>函数与返回值相关</td></tr><tr><td><code>E0050</code>–<code>E0052</code></td><td>枚举 / match 相关</td></tr><tr><td><code>E0060</code>–<code>E0061</code></td><td>容器与字符串相关</td></tr><tr><td><code>E0063</code></td><td>使用了<strong>已经交出或已经释放</strong>的值（交出后使用 / use-after-drop）</td></tr><tr><td><code>E0064</code> <code>E0065</code></td><td>含堆聚合的相关限制</td></tr><tr><td><code>E0070</code>+</td><td>其它语义错误</td></tr><tr><td><code>E0080</code></td><td>语法错误（含块中间漏写分号）</td></tr><tr><td><code>E0100</code></td><td>unsafe 边界没有显式标注（extern 调用 / <code>as_ptr</code> / <code>String::from_ptr</code>）</td></tr></tbody></table>
+<p>错误信息格式：</p>
+<pre><code>yan: error[E0020]: 不可变变量不能赋值
+  --&gt; prog.yan:3:5</code></pre>
+<hr>
+<h2 id="sec-18">18. native 后端：可观察行为</h2>
+<p>当前只有 native 后端。词法 / 语法 / 语义只有一份实现， 直接发射 Windows x64 PE。本节定义 native 产物必须稳定的可观察行为。</p>
+<h3 id="18-1">18.1 「可观察行为」的定义</h3>
+<table><thead><tr><th>项</th><th>契约</th></tr></thead><tbody><tr><td>stdout 内容</td><td>与用例期望逐行一致</td></tr><tr><td>运行期 panic 的消息、流（stderr）、退出码</td><td>按 §14A.1 的表逐字输出</td></tr><tr><td>用户 <code>exit(n)</code> 的退出码</td><td>原样返回</td></tr><tr><td>编译期诊断（错误码、位置）</td><td>由同一份 sema 产生</td></tr><tr><td>未定义行为的<strong>具体取值</strong></td><td>不承诺（例如不加 <code>--debug</code> 的越界读）</td></tr></tbody></table>
+<h3 id="18-2">18.2 当前覆盖</h3>
+<table><thead><tr><th>特性</th><th>支持</th></tr></thead><tbody><tr><td>标量 / 数组 / 位访问 / struct / 引用</td><td>✓</td></tr><tr><td><code>&amp;str</code> / <code>String</code> / 字面量与内建方法</td><td>✓</td></tr><tr><td><code>Vec&lt;T&gt;</code>（含 <code>for in</code>、元素为聚合、方法链）</td><td>✓</td></tr><tr><td><code>Box&lt;T&gt;</code> / 递归类型</td><td>✓</td></tr><tr><td><code>enum</code> + <code>match</code>（含载荷解构）</td><td>✓</td></tr><tr><td><code>Option</code> / <code>Result</code>（<code>is_*</code> / <code>unwrap</code> / <code>?</code>）</td><td>✓</td></tr><tr><td><code>HashMap&lt;K, V&gt;</code></td><td>✓</td></tr><tr><td>切片 <code>&amp;[T]</code> / 数组按值传与返回</td><td>✓</td></tr><tr><td>多文件 <code>use</code> / <code>comptime</code> / <code>defer</code></td><td>✓</td></tr><tr><td><code>File</code> / <code>Args</code> / <code>sys_run</code> / 环境变量</td><td>✓</td></tr><tr><td>泛型函数 / 泛型 <code>struct</code> / <code>trait</code></td><td>✓</td></tr><tr><td>所有权转移语义（§7A）</td><td>✓</td></tr><tr><td>运行期检查（§14A）</td><td>✓</td></tr></tbody></table>
+<p><strong>验证方式</strong>（新增语法时必须走 native 全链）：</p>
+<table><thead><tr><th>工具</th><th>作用</th></tr></thead><tbody><tr><td><code>tools/yan_check.py test</code></td><td>383 个用例 × native-only</td></tr><tr><td><code>tools/native_cmp.py</code></td><td>两个 native 编译器的 stdout 对拍（当前 76 / 0 跳过 / 0 失败）</td></tr><tr><td><code>tools/debug_check.py</code></td><td><code>--debug</code> 冒烟：运行期检查、panic 源位置、DWARF/COFF 符号、默认与 <code>--release</code> 产物逐字节一致</td></tr><tr><td><code>tools/ffi_check.py</code> / <code>tools/link_check.py</code></td><td>FFI 与 COFF 静态链接冒烟</td></tr></tbody></table>
+<h3 id="18-3">18.3 实现新语法时的要求</h3>
+<ol><li><strong>前端只写一次</strong>：词法/语法/语义不得在发射器里重复实现。</li><li><strong>只发射 native</strong>：编译器只生成 Windows x64 PE。</li><li><strong>运行期错误走 §14A 的表</strong>：新增检查必须登记消息与退出码。</li><li><strong>产物由 <code>golden</code> / <code>native_cmp</code> 守护</strong>：改变行为要有快照和用例。</li></ol>
+<h2 id="19">19. 外部函数</h2>
+<h3 id="19-1">19.1 语法</h3>
+<pre><code class="language-text">@dll("kernel32.dll")
+unsafe extern fn GetTickCount64() -&gt; u64;
+
+fn main() {
+    let t = unsafe GetTickCount64();
+}</code></pre>
+<ul><li><code>@dll("x.dll")</code> 是紧贴 <code>unsafe extern fn</code> 的属性；字符串是 DLL 文件名。</li><li><strong>所有 FFI 调用都是 unsafe</strong>：声明必须写 <code>unsafe extern fn</code>；调用点可写 <code>unsafe f(...)</code>，也可放进 <code>unsafe { ... }</code>；漏写报 <strong>E0100</strong>。</li><li><code>unsafe { ... }</code> 是作用域化标记：块内所有 extern 调用 / marshal / <code>RawPtr</code> 转换都视为显式 unsafe。</li><li><code>extern fn</code> 有类型、无函数体，以 <code>;</code> 结束；名字进函数表，但<strong>不生成代码标签</strong>。</li><li>调用点按名字查导入表槽，发 <code>call [IAT]</code>；参数传递沿用 Win64 约定：</li></ul>
+<p>整数/指针进 <code>rcx/rdx/r8/r9</code>，<code>f32/f64</code> 进 <code>xmm0..3</code>，浮点返回值从 <code>xmm0</code> 搬回 <code>rax</code>。</p>
+<h3 id="19-2">19.2 编译器必须保证</h3>
+<ol><li>用户 extern 追加在 18 项预置导入之后，预置槽位不变 ⇒ 默认产物逐字节不变；</li><li>导入描述符按 DLL 首次出现顺序分组，按 DLL 名过滤条目，ILT/IAT/Hint-Name 现算，终止符不可漏；</li><li>只支持 native 后端与 <strong>C ABI</strong>；<code>f32/f64</code> 可传，但 <code>&amp;str</code> / <code>String</code> / 聚合不做自动 marshal；</li></ol>
+<p>C++ ABI 不支持；<code>extern let</code> 数据符号见 §19.5；</p>
+<ol><li>新语法用例带 <code>post-freeze</code> 标记，<code>cli_cmp</code> 跳过并单独计数。</li></ol>
+<h3 id="19-3-marshal-native-only">19.3 字符串 marshal（native-only）</h3>
+<ul><li><code>s.as_ptr() -&gt; usize</code>：<code>String</code> 与 <code>&amp;str</code> 都支持，返回 UTF-8 缓冲首地址；不带参数。</li><li><code>String::from_ptr(ptr: usize, len: usize) -&gt; String</code>：<strong>复制</strong> <code>len</code> 字节到新分配的 Yan <code>String</code>（自动补 NUL、自有缓冲），不接管 <code>ptr</code> 的所有权，也不做 UTF-8 校验。</li><li>两者只服务 native FFI：调用时同样要写 <code>unsafe s.as_ptr()</code> / <code>unsafe String::from_ptr(p, n)</code>，漏写报 <strong>E0100</strong>。</li><li>传静态字符串或需由调用方释放的指针时，所有权仍归调用方。</li></ul>
+<h3 id="19-4-native-only-m1-m4">19.4 静态库（native-only，M1–M4）</h3>
+<ul><li><code>@lib("path/to/lib.a") unsafe extern fn f(...);</code> 声明静态库函数；来源用 <code>@lib</code>，<strong>调用仍然必须写 <code>unsafe</code></strong>。</li><li><code>@dll(...)</code> 与 <code>@lib(...)</code> 都是 FFI 边界：前者运行期走 PE 导入表，后者编译期把 COFF 目标代码链进 exe。</li><li>编译器读取 ar 符号索引，按 wanted 符号拉 COFF 成员，支持传递闭包；回填 <code>ADDR64/ADDR32/ADDR32NB/REL32/SECREL/SECREL7</code>，做 COMDAT 去重与 <code>.drectve</code> 白名单。</li><li>CRT / Win32 外部符号按名字路由到 <code>ucrtbase.dll</code> / <code>msvcrt.dll</code> / <code>kernel32.dll</code>；静态 extern 的 <code>f64</code> 返回值也按 XMM0 → rax 搬回。</li><li>验收：zlib <code>crc32</code>、sqlite3 三 API、zlib <code>compress/uncompress</code> 往返、Lua 5.4 <code>return 6*7</code>；后两项的判据写在 Yan 用例里。</li></ul>
+<h3 id="19-5-native-only-b3-1">19.5 外部数据符号（native-only，B3-1）</h3>
+<ul><li><code>@dll("x.dll") unsafe extern let name: T;</code> / <code>@lib("x.lib") unsafe extern let name: T;</code> 声明导入数据符号。</li><li>指针型返回值/参数用 <code>RawPtr</code>：8 字节 capability，不能参与整数运算、比较或普通 <code>{}</code> 打印。</li><li><code>RawPtr</code> 只能在 unsafe 块内传给 FFI 或 <code>as usize</code> 拆封；拆出的 <code>usize</code> 回到安全代码后才可当普通数值。</li><li>读取必须写 <code>unsafe name</code>，漏写报 <strong>E0100</strong>；声明本身也必须带 <code>unsafe</code>。</li><li>DLL 数据走 PE IAT；MSVC <code>.lib</code> 的 short-import member 按 DATA/CONST 解析并把名字绑定到同一个 IAT 槽。</li><li>标量类型按实际宽度解引用；引用类型保留地址由既有自动解引用规则处理。</li></ul>
+</main>
+<footer>
+  <img src="assets/yan-logo.svg" alt="" width="26" height="26">
+  <span>砚 Yan · <a href="index.html">首页</a> ·
+  <a href="tutorial.html">教程</a> ·
+  <a href="spec.html">规范</a> ·
+  <a href="https://github.com/yan-lang-org/yan-lang">yan-lang</a></span>
+</footer>
+</body>
+</html>

@@ -1,0 +1,48 @@
+/* 文档页专用样式；沿用官网墨 / 宣纸 / 朱砂三色 */
+.doc {
+  max-width: 880px; margin: 0 auto;
+  padding: clamp(36px, 6vw, 76px) clamp(20px, 5vw, 40px) 104px;
+  font-size: 15.5px;
+}
+.doc h1 {
+  margin: 0 0 14px;
+  font-family: var(--serif);
+  font-size: clamp(26px, 4vw, 38px);
+  line-height: 1.34; letter-spacing: .02em;
+}
+.doc h2 {
+  margin: 56px 0 16px; padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--serif);
+  font-size: clamp(21px, 2.6vw, 27px);
+  letter-spacing: .02em;
+}
+.doc h3 { margin: 36px 0 10px; font-size: 18.5px; }
+.doc h4 { margin: 28px 0 8px; font-size: 16.5px; }
+.doc h1, .doc h2, .doc h3, .doc h4 { scroll-margin-top: 84px; }
+.doc p, .doc li { line-height: 1.85; }
+.doc li { margin: 4px 0; }
+.doc a { color: var(--cinnabar); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.doc a:hover { background: var(--cinnabar-soft); border-radius: 2px; }
+.doc :not(pre) > code {
+  background: var(--paper-2); border-radius: 4px; padding: 1px 5px;
+  font-size: .9em; overflow-wrap: anywhere; color: var(--ink-2);
+}
+.doc pre { margin: 20px 0; border-radius: 12px; font-size: 13px; }
+.doc blockquote {
+  margin: 22px 0; padding: 14px 20px;
+  border-left: 3px solid var(--cinnabar);
+  background: var(--paper-2); color: var(--ink-2);
+  border-radius: 0 8px 8px 0;
+}
+.doc blockquote p { margin: 6px 0; }
+.doc blockquote code { background: rgba(255, 255, 255, .5); }
+.doc table { width: 100%; border-collapse: collapse; margin: 22px 0; font-size: 13.5px; }
+.doc th, .doc td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+.doc th { background: var(--paper-2); font-weight: 600; white-space: nowrap; }
+.doc tbody tr:nth-child(even) { background: rgba(251, 248, 240, .7); }
+.doc hr { border: 0; border-top: 1px solid var(--line); margin: 44px 0; }
+.doc ul, .doc ol { padding-left: 1.45em; }
+.doc ul li::marker { color: var(--cinnabar); }
+.doc ol li::marker { color: var(--muted); font-family: var(--mono); font-size: .9em; }
+.doc img { max-width: 100%; height: auto; border-radius: 10px; }

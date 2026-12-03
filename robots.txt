@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://yan-lang.org/sitemap.xml
