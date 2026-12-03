@@ -59,6 +59,40 @@ code, pre { font-family: var(--mono); }
   border-radius: 4px;
 }
 
+/* ---------------------------------------------------------------- 滚动条 */
+/* 系统默认滚动条是白底灰槽，跟墨 / 宣纸不搭；统一压细、压淡，
+   代码块里换成浅色滑块，免得在墨色底上出现一条刺眼的浅灰槽。 */
+html { scrollbar-width: thin; scrollbar-color: rgba(26, 26, 26, .28) transparent; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(26, 26, 26, .24);
+  background-clip: content-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(26, 26, 26, .36);
+  background-clip: content-box;
+  border: 2px solid transparent;
+}
+::-webkit-scrollbar-corner { background: transparent; }
+
+pre { scrollbar-width: thin; scrollbar-color: rgba(245, 241, 230, .24) transparent; }
+pre::-webkit-scrollbar { height: 9px; }
+pre::-webkit-scrollbar-thumb {
+  background: rgba(245, 241, 230, .2);
+  background-clip: content-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+pre::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 241, 230, .38);
+  background-clip: content-box;
+  border: 2px solid transparent;
+}
+
 /* ---------------------------------------------------------------- 导航 */
 .nav {
   position: sticky; top: 0; z-index: 20;
@@ -248,6 +282,7 @@ pre .k { color: #f0a79a; }
 pre .f { color: #f6e0a8; }
 pre .n { color: #a9c9e8; }
 pre .s { color: #b7d6a8; }
+pre .t { color: #c9a5e3; }
 
 /* ---------------------------------------------------------------- 大代码块 */
 .code-hero {
@@ -486,7 +521,7 @@ footer .sep { color: var(--line); }
 @media (max-width: 720px) {
   .nav { padding: 10px 16px; gap: 12px; }
   .brand em { display: none; }
-  .nav nav a:nth-child(3), .nav nav a:nth-child(4) { display: none; }
+  .nav nav a.hide-sm { display: none; }
   .facts { gap: 0; }
   .facts li { flex: 1 1 0; min-width: 0; margin-right: 10px; padding: 12px 10px 0 0; font-size: 11.5px; }
   .facts b { font-size: 20px; }

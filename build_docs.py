@@ -24,12 +24,148 @@ RULE_RE = re.compile(r"^\s*---+\s*$")
 SEP_RE = re.compile(r"^\s*\|?[\s:|-]+\|?\s*$")
 
 used_ids = set()
+headings = []
 
 
 def esc(s):
     s = re.sub(r"&(?!(?:#\d+|#x[0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);)", "&amp;", s)
     return s.replace("<", "&lt;").replace(">", "&gt;")
 
+
+# ---------------------------------------------------------------- 语法高亮
+# 着色在生成期完成，页面运行时零依赖；类名与 assets/style.css 的 pre .k/.f/... 对齐。
+YAN_KEYWORDS = {
+    "fn", "let", "mut", "struct", "enum", "use", "impl", "trait",
+    "if", "else", "while", "loop", "for", "in", "match", "return",
+    "break", "continue", "as", "true", "false", "char", "comptime",
+    "defer", "packed", "extern",
+}
+YAN_TYPES = {
+    "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64",
+    "usize", "isize", "f32", "f64", "bool", "str", "String",
+    "Vec", "Box", "HashMap", "Option", "Result",
+}
+C_KEYWORDS = {
+    "auto", "break", "case", "char", "const", "continue", "default", "do",
+    "double", "else", "enum", "extern", "float", "for", "goto", "if",
+    "inline", "int", "long", "register", "restrict", "return", "short",
+    "signed", "sizeof", "static", "struct", "switch", "typedef", "union",
+    "unsigned", "void", "volatile", "while",
+}
+C_TYPES = {
+    "int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t",
+    "uint32_t", "uint64_t", "size_t", "uintptr_t", "bool",
+}
+WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+NUM_RE = re.compile(
+    r"0[xX][0-9a-fA-F_]+[A-Za-z0-9_]*"
+    r"|0[bB][01_]+[A-Za-z0-9_]*"
+    r"|0[oO][0-7_]+[A-Za-z0-9_]*"
+    r"|\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?\d+)?[A-Za-z0-9_]*"
+)
+CHAR_RE = re.compile(r"'(?:\\.|[^'\\])'")
+WIDTH_TYPE_RE = re.compile(r"[iu]\d+")
+
+
+def span(cls, text):
+    return '<span class="%s">%s</span>' % (cls, esc(text))
+
+
+def hl(code, keywords, types, line_comment="//", block_comment=True):
+    out = []
+    i, n = 0, len(code)
+    pending = None
+    while i < n:
+        ch = code[i]
+
+        if block_comment and code.startswith("/*", i):
+            # Yan / C 鐨勫潡娉ㄩ噴鍙互宓屽锛氬彧鏈夋繁搴﹀綊闆剁殑閭ｄ釜 */ 鎵嶇粨鏉熸敞閲?
+            j = i + 2
+            depth = 1
+            while j < n and depth:
+                if code.startswith("/*", j):
+                    depth += 1
+                    j += 2
+                elif code.startswith("*/", j):
+                    depth -= 1
+                    j += 2
+                else:
+                    j += 1
+            out.append(span("c", code[i:j]))
+            i = j
+            continue
+
+        if line_comment and code.startswith(line_comment, i):
+            j = code.find("\n", i)
+            j = n if j < 0 else j
+            out.append(span("c", code[i:j]))
+            i = j
+            continue
+
+        if ch == '"':
+            j = i + 1
+            while j < n:
+                if code[j] == "\\":
+                    j += 2
+                    continue
+                if code[j] == '"':
+                    j += 1
+                    break
+                j += 1
+            out.append(span("s", code[i:j]))
+            i = j
+            continue
+
+        if ch == "'":
+            m = CHAR_RE.match(code, i)
+            if m:
+                out.append(span("s", m.group(0)))
+                i = m.end()
+                continue
+            out.append("'")
+            i += 1
+            continue
+
+        if ch.isdigit():
+            m = NUM_RE.match(code, i)
+            if m:
+                out.append(span("n", m.group(0)))
+                i = m.end()
+                continue
+
+        if ch.isalpha() or ch == "_":
+            m = WORD_RE.match(code, i)
+            if m:
+                word = m.group(0)
+                i = m.end()
+                if pending:
+                    cls, pending = ("f" if pending == "fn" else "t"), None
+                elif word in keywords:
+                    cls = "k"
+                    if word in ("fn", "struct", "enum", "trait"):
+                        pending = word
+                elif word in types or WIDTH_TYPE_RE.fullmatch(word):
+                    cls = "t"
+                else:
+                    cls = None
+                out.append(span(cls, word) if cls else esc(word))
+                continue
+
+        out.append(esc(ch))
+        i += 1
+    return "".join(out)
+
+
+def highlight(code, lang):
+    if lang == "yan":
+        return hl(code, YAN_KEYWORDS, YAN_TYPES)
+    if lang in ("c", "h", "cpp"):
+        return hl(code, C_KEYWORDS, C_TYPES)
+    if lang in ("bash", "sh", "shell", "powershell", "ps1"):
+        return hl(code, set(), set(), line_comment="#", block_comment=False)
+    if lang in ("bat", "cmd"):
+        return hl(code, set(), set(), line_comment="::", block_comment=False)
+    return esc(code)
 
 def inline(s):
     codes = []
@@ -116,7 +252,20 @@ def render(lines):
             if a:
                 explicit = a.group(1)
                 text = text[: a.start()].strip()
+            if re.sub(r"[`*]", "", text).strip() == "目录":
+                # 目录改由侧栏承载，正文里那份不再输出
+                i += 1
+                while i < n and not lines[i].strip():
+                    i += 1
+                while i < n and LIST_RE.match(lines[i]):
+                    i += 1
+                while i < n and not lines[i].strip():
+                    i += 1
+                if i < n and RULE_RE.match(lines[i]):
+                    i += 1
+                continue
             hid = make_id(text, explicit)
+            headings.append((level, hid, re.sub(r"<[^>]+>", "", inline(text))))
             out.append('<h%d id="%s">%s</h%d>' % (level, hid, inline(text), level))
             i += 1
             continue
@@ -131,7 +280,7 @@ def render(lines):
                 i += 1
             i += 1
             cls = ' class="language-%s"' % esc(lang) if lang else ""
-            out.append("<pre><code%s>%s</code></pre>" % (cls, esc("\n".join(buf))))
+            out.append("<pre><code%s>%s</code></pre>" % (cls, highlight("\n".join(buf), lang)))
             continue
 
         if RULE_RE.match(line):
@@ -196,7 +345,15 @@ def render(lines):
     return "\n".join(out)
 
 
-def page(title, description, url, body):
+def build_toc(headings):
+    items = [(hid, label) for level, hid, label in headings if level == 2]
+    if not items:
+        return ""
+    links = "\n".join('<a href="#%s">%s</a>' % (hid, label) for hid, label in items)
+    return '<nav class="toc__nav">\n%s\n</nav>' % links
+
+
+def page(title, description, url, body, toc):
     today = datetime.date.today().isoformat()
     ld = (
         '{"@context":"https://schema.org","@type":"TechArticle",'
@@ -238,9 +395,19 @@ def page(title, description, url, body):
     <a class="gh" href="https://github.com/yan-lang-org/yan-lang">GitHub</a>
   </nav>
 </header>
+<div class="doc-shell">
+<details class="toc-mobile">
+<summary>目录</summary>
+%(toc)s
+</details>
+<aside class="toc" aria-label="目录">
+<p class="toc__title">目录</p>
+%(toc)s
+</aside>
 <main class="doc">
 %(body)s
 </main>
+</div>
 <footer>
   <img src="assets/yan-logo.svg" alt="" width="26" height="26">
   <span>砚 Yan · <a href="index.html">首页</a> ·
@@ -248,9 +415,42 @@ def page(title, description, url, body):
   <a href="spec.html">规范</a> ·
   <a href="https://github.com/yan-lang-org/yan-lang">yan-lang</a></span>
 </footer>
+<script>
+(function () {
+  var links = [].slice.call(document.querySelectorAll('.toc__nav a'));
+  var heads = [].slice.call(document.querySelectorAll('main.doc h2[id]'));
+  var drawer = document.querySelector('.toc-mobile');
+  if (!links.length || !heads.length) return;
+  function mark() {
+    var cur = heads[0], i;
+    for (i = 0; i < heads.length; i++) {
+      if (heads[i].getBoundingClientRect().top <= 140) cur = heads[i];
+    }
+    var href = '#' + cur.id;
+    links.forEach(function (a) {
+      var on = a.getAttribute('href') === href;
+      a.classList.toggle('is-current', on);
+      if (on) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  var queued = false;
+  window.addEventListener('scroll', function () {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { mark(); queued = false; });
+  }, { passive: true });
+  mark();
+  if (drawer) {
+    drawer.addEventListener('click', function (e) {
+      if (e.target.tagName === 'A') drawer.open = false;
+    });
+  }
+})();
+</script>
 </body>
 </html>
-""" % {"title": title, "desc": description, "url": url, "ld": ld, "body": body}
+""" % {"title": title, "desc": description, "url": url, "ld": ld, "body": body, "toc": toc}
 
 
 def write(name, text):
@@ -268,9 +468,11 @@ def main():
     pages = []
     for src, out, title, desc in docs:
         used_ids.clear()
+        headings.clear()
         lines = io.open(os.path.join(SRC, src), encoding="utf-8", newline="").read().splitlines()
         body = render(lines)
-        write(out, page(title, desc, "https://yan-lang.org/" + out, body))
+        toc = build_toc(headings)
+        write(out, page(title, desc, "https://yan-lang.org/" + out, body, toc))
         pages.append((out, today))
 
     entries = [("index.html", today)] + pages
