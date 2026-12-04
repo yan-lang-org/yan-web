@@ -91,7 +91,7 @@ if ($progIdx -ne $expect.Count) {
 }
 
 # ---------------------------------------------------------------- 页面完整性
-$pages = @('index.html', 'brand.html', 'tutorial.html', 'spec.html')
+$pages = @('index.html', 'identity.html', 'tutorial.html', 'spec.html')
 $assets = @()
 foreach ($p in $pages) {
     $t = Get-Content -Raw -Encoding UTF8 (Join-Path $root $p)

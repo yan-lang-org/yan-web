@@ -553,7 +553,7 @@ def page(title, description, url, body, toc, source):
     <a href="index.html">首页</a>
     <a href="tutorial.html">教程</a>
     <a href="spec.html">规范</a>
-    <a class="hide-sm" href="brand.html">形象</a>
+    <a class="hide-sm" href="identity.html">形象</a>
     <a class="gh" href="https://github.com/yan-lang-org/yan-lang">GitHub</a>
   </nav>
 </header>
@@ -576,7 +576,7 @@ def page(title, description, url, body, toc, source):
   <span>砚 Yan v%(version)s · <a href="index.html">首页</a> ·
   <a href="tutorial.html">教程</a> ·
   <a href="spec.html">规范</a> ·
-  <a href="brand.html">形象</a> ·
+  <a href="identity.html">形象</a> ·
   <a href="https://github.com/yan-lang-org/yan-lang">yan-lang</a></span>
 </footer>
 <script>
@@ -671,7 +671,7 @@ def main():
         write(out, page(title, desc, "https://yan-lang.org/" + out, body, toc, src))
         pages.append((out, today))
 
-    entries = [("index.html", today), ("brand.html", today)] + pages
+    entries = [("index.html", today), ("identity.html", today)] + pages
     urls = "\n".join(
         "  <url><loc>https://yan-lang.org/%s</loc><lastmod>%s</lastmod></url>" % (p.replace("index.html", ""), d)
         for p, d in entries

@@ -9,7 +9,7 @@ Yan 语言的门面站点。**站点运行时纯静态**：没有服务端、没
 index.html           首页（语义化 HTML，内联无脚本依赖）
 tutorial.html        教程页（由公开仓 TUTORIAL.md 生成）
 spec.html            规范页（由公开仓 SPEC.md 生成）
-brand.html           形象页：标识 / 三色 / 字体 / 吉祥物「墨灵」（零脚本）
+identity.html           形象页：标识 / 三色 / 字体 / 吉祥物「墨灵」（零脚本）
 assets/style.css     墨 / 宣纸 / 朱砂 三色，系统字体
 assets/docs.css      文档页排版（表格 / 引用 / 代码块 / 复制按钮）
 assets/yan-logo.svg  主图标（与 yan-web、yan-lang 用同一份）

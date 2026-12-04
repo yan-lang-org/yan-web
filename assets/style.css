@@ -588,7 +588,7 @@ footer a { text-decoration: none; border-bottom: 1px solid var(--line); }
 footer a:hover { color: var(--cinnabar); border-color: var(--cinnabar); }
 footer .sep { color: var(--line); }
 
-/* ---------------------------------------------------------------- 品牌页 */
+/* ---------------------------------------------------------------- 形象页 */
 .page-head {
   max-width: 1180px; margin: 0 auto;
   padding: clamp(40px, 6vw, 76px) clamp(20px, 5vw, 64px) clamp(20px, 3vw, 32px);
