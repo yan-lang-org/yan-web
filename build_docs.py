@@ -553,7 +553,7 @@ def page(title, description, url, body, toc, source):
     <a href="index.html">首页</a>
     <a href="tutorial.html">教程</a>
     <a href="spec.html">规范</a>
-    <a class="hide-sm" href="brand.html">品牌</a>
+    <a class="hide-sm" href="brand.html">形象</a>
     <a class="gh" href="https://github.com/yan-lang-org/yan-lang">GitHub</a>
   </nav>
 </header>
@@ -576,7 +576,7 @@ def page(title, description, url, body, toc, source):
   <span>砚 Yan v%(version)s · <a href="index.html">首页</a> ·
   <a href="tutorial.html">教程</a> ·
   <a href="spec.html">规范</a> ·
-  <a href="brand.html">品牌</a> ·
+  <a href="brand.html">形象</a> ·
   <a href="https://github.com/yan-lang-org/yan-lang">yan-lang</a></span>
 </footer>
 <script>
