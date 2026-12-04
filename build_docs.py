@@ -517,8 +517,8 @@ def page(title, description, url, body, toc, source):
         '"publisher":{"@type":"Organization","name":"砚 Yan"}}'
     ) % (title, description, url, today, VERSION)
     meta = (
-        '<p class="doc-meta">本页由 <code>build_docs.py</code> 从公开仓 '
-        '<a href="%s%s">docs/%s</a> 生成 · 对应 <b>v%s</b> · '
+        '<p class="doc-meta">本页内容来自公开仓 '
+        '<a href="%s%s">docs/%s</a> · 对应 <b>v%s</b> · '
         '语法以 <a href="spec.html">规范页</a> 为准</p>'
     ) % (BLOB, source, source, VERSION)
     return """<!DOCTYPE html>

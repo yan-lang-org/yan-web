@@ -15,7 +15,7 @@ assets/docs.css      文档页排版（表格 / 引用 / 代码块 / 复制按�
 assets/yan-logo.svg  主图标（与 yan-web、yan-lang 用同一份）
 assets/yan-logo.png  主图标位图（og:image）
 assets/yan-mark-mono.svg  单色标
-assets/logo/         横版字标 / 朱砂印 / 墨灵简笔标 / 社交卡片设计稿 + 设计说明 README
+assets/logo/         横版字标 / 朱砂印 / 墨灵简笔标 / 社交卡片源文件 + 设计说明 README
 assets/mascot/       吉祥物素材 12 张 webp + 角色设定 README
 build_docs.py        从公开仓 Markdown 生成两页文档 + sitemap/robots
 sitemap.xml          站点地图
