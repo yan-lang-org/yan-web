@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="砚 朱砂印">
+  <title>砚 · 朱砂印</title>
+  <!-- 朱砂印：社交头像 / 页面水印 / 落款用。
+       印文用 <text>，依赖系统衬线字体（与站点正文同一套字体栈），不做转曲。 -->
+  <rect width="512" height="512" rx="96" fill="#C8322B"/>
+  <rect x="44" y="44" width="424" height="424" rx="62" fill="none" stroke="#F5F1E6" stroke-width="14" opacity=".9"/>
+  <text x="256" y="352" text-anchor="middle" font-size="300" font-weight="700" fill="#F5F1E6"
+        font-family="'Noto Serif SC','Source Han Serif SC','Songti SC','SimSun',serif">砚</text>
+</svg>

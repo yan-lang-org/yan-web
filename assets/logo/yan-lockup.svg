@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" width="900" height="320" role="img" aria-label="砚 Yan">
+  <title>砚 Yan · 横版字标</title>
+  <!-- 横版字标：左图标 + 右「砚 Yan」。用于页头、README 抬头、幻灯片标题。
+       假设宣纸色背景（图标里的墨池留白是 #F5F1E6）；深色底请改用 yan-mark-mono.svg。
+       文字用 <text> + 系统衬线字体栈，未转曲；印刷前请自行转曲或改用图标。 -->
+  <g transform="scale(0.625)">
+    <!-- 砚身 -->
+    <rect x="64" y="176" width="336" height="264" rx="56" fill="#1A1A1A"/>
+    <!-- 墨池 -->
+    <circle cx="232" cy="308" r="96" fill="#F5F1E6"/>
+    <circle cx="232" cy="308" r="64" fill="#1A1A1A"/>
+    <!-- 笔锋 -->
+    <path d="M214 384 L332 168 L380 196 L262 412 Z" fill="#1A1A1A"/>
+    <path d="M214 384 L262 412 L232 424 Z" fill="#1A1A1A"/>
+    <!-- 三道短横：被编译的代码 -->
+    <rect x="300" y="72"  width="124" height="22" rx="11" fill="#1A1A1A"/>
+    <rect x="324" y="112" width="100" height="22" rx="11" fill="#1A1A1A"/>
+    <rect x="348" y="152" width="76"  height="22" rx="11" fill="#1A1A1A"/>
+    <!-- 朱砂印 -->
+    <rect x="352" y="368" width="56" height="56" rx="10" fill="#C8322B"/>
+  </g>
+  <text x="356" y="216" font-size="170" font-weight="700" fill="#1A1A1A"
+        font-family="'Noto Serif SC','Source Han Serif SC','Songti SC','SimSun',serif">砚</text>
+  <text x="548" y="212" font-size="150" font-weight="400" fill="#45423C"
+        font-family="Georgia,'Times New Roman','Noto Serif SC',serif" letter-spacing="2">Yan</text>
+  <rect x="548" y="236" width="120" height="6" rx="3" fill="#C8322B"/>
+</svg>

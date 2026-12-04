@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="墨灵简笔标">
+  <title>墨灵 · Mo（简笔标）</title>
+  <!-- 墨灵简笔标：一滴墨 + 两只眼 + 一方朱砂印。
+       只用墨 / 宣纸 / 朱砂三色，纯几何，适合 24–64px 的徽章、加载占位、favicon 备选。
+       详细设定见 assets/mascot/README.md。 -->
+  <path fill="#1A1A1A" d="M256 56 C 330 150 406 230 406 322 A 150 150 0 1 1 106 322 C 106 230 182 150 256 56 Z"/>
+
+  <!-- 高光：宣纸色的一小段弧，让墨滴有体积 -->
+  <path fill="none" stroke="#F5F1E6" stroke-width="14" stroke-linecap="round" opacity=".55"
+        d="M168 268 C 176 226 196 196 214 176"/>
+
+  <!-- 眼睛 -->
+  <ellipse cx="206" cy="330" rx="22" ry="28" fill="#F5F1E6"/>
+  <ellipse cx="306" cy="330" rx="22" ry="28" fill="#F5F1E6"/>
+  <circle cx="210" cy="334" r="10" fill="#1A1A1A"/>
+  <circle cx="310" cy="334" r="10" fill="#1A1A1A"/>
+
+  <!-- 朱砂印：落款，也是墨灵的「身份证」 -->
+  <rect x="352" y="396" width="52" height="52" rx="10" fill="#C8322B"/>
+</svg>

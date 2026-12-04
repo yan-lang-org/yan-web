@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>砚 Yan —— 磨墨成言，编译成器</title>
-<meta name="description" content="砚 Yan 是一门编译型、静态强类型的小型通用语言。语法骨架接近 Rust，编译期借用检查、没有 GC；唯一后端是原生，直接生成 Windows x64 exe。支持任意位宽整数与工程文件。">
+<meta name="description" content="砚 Yan 是一门编译型、静态强类型的小型通用语言。语法骨架接近 Rust，编译期借用检查、没有 GC；唯一后端是原生，直接生成 Windows x64 exe。支持任意位宽整数、comptime 条件编译、FFI 与工程文件。">
 <link rel="canonical" href="https://yan-lang.org/">
 <meta name="theme-color" content="#f5f1e6">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="砚 Yan">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="砚 Yan —— 磨墨成言，编译成器">
-<meta property="og:description" content="编译型、静态强类型的小型通用语言：语法骨架接近 Rust，编译期借用检查，没有 GC；原生直出 Windows x64 exe，支持任意位宽整数与工程文件。">
+<meta property="og:description" content="编译型、静态强类型的小型通用语言：语法骨架接近 Rust，编译期借用检查，没有 GC；原生直出 Windows x64 exe，支持任意位宽整数、comptime、FFI 与工程文件。">
 <meta property="og:url" content="https://yan-lang.org/">
 <meta property="og:image" content="https://yan-lang.org/assets/yan-logo.png">
 <meta property="og:image:type" content="image/png">
@@ -31,8 +31,10 @@
   </a>
   <nav>
     <a href="#features">特点</a>
+    <a href="#bits">按位访问</a>
+    <a class="hide-sm" href="#ffi">FFI</a>
+    <a class="hide-sm" href="#cli">命令</a>
     <a href="#start">上手</a>
-    <a class="hide-sm" href="#bits">按位访问</a>
     <a class="hide-sm" href="#status">进度</a>
     <a href="tutorial.html">教程</a>
     <a href="spec.html">规范</a>
@@ -58,6 +60,7 @@
         <li><b>0</b>GC 与运行时</li>
         <li><b>1</b>唯一后端：native</li>
         <li><b>2.1<small>MB</small></b>自举编译器</li>
+        <li><b>13</b>个可运行示例</li>
       </ul>
     </div>
     <div class="hero-art">
@@ -130,7 +133,36 @@
                编译器本体用 Yan 写成，已自举到归一化逐字节不动点。</p>
           </div>
         </article>
+        <article class="feat reveal">
+          <span class="feat__num">伍</span>
+          <div class="feat__body">
+            <h3>FFI 一律 <code>unsafe</code>，来源用 <code>@dll</code> / <code>@lib</code> 区分 <span class="feat__tag">FFI</span></h3>
+            <p>调用 C DLL 走 PE 导入表，静态库在编译期把 COFF 目标代码链进 exe；
+               声明写 <code>unsafe extern fn</code>，调用点写 <code>unsafe f(...)</code>，漏写报 <code>E0100</code>。
+               <code>unsafe</code> 表示「签名由人负责」，<code>@dll</code> / <code>@lib</code> 只表示来源。</p>
+          </div>
+        </article>
       </div>
+
+      <figure class="codewin codewin--inset reveal">
+        <figcaption class="codewin__bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="codewin__name">examples/refs.yan（节选）</span>
+          <button class="copy" type="button">复制</button>
+        </figcaption>
+        <pre><code><span class="k">fn</span> <span class="f">scale_up</span>(x: &amp;<span class="t">i32</span>) -&gt; <span class="t">i32</span> { x * <span class="n">2</span> }        <span class="c">// 自动解引用</span>
+
+<span class="k">fn</span> <span class="f">add_to</span>(x: &amp;<span class="k">mut</span> <span class="t">i32</span>, delta: <span class="t">i32</span>) { x = x + delta; }  <span class="c">// 写回原变量</span>
+
+<span class="k">fn</span> <span class="f">main</span>() {
+    <span class="k">let</span> base = <span class="n">10</span>;
+    <span class="k">let mut</span> total = <span class="n">0</span>;
+    total = total + base;                       <span class="c">// 按值传递</span>
+    println(<span class="s">"{} {}"</span>, scale_up(&amp;base), base);   <span class="c">// 20 10 —— base 没被改</span>
+    add_to(&amp;<span class="k">mut</span> total, <span class="n">5</span>);
+    println(<span class="s">"{}"</span>, total);                        <span class="c">// 15</span>
+}</code></pre>
+      </figure>
     </div>
   </section>
 
@@ -179,21 +211,133 @@
     </div>
   </section>
 
-  <section id="start" class="section">
+  <section id="comptime" class="section">
     <div class="section__inner split">
       <div class="reveal">
-        <p class="kicker">三十秒</p>
-        <h2>解压并配置 PATH</h2>
-        <p>发布包是 zip：解压后把 <code>bin</code> 目录加进 <code>PATH</code>，就能直接用 <code>yan</code> 命令。</p>
+        <p class="kicker">编译期</p>
+        <h2>编译期求值只有一个关键字</h2>
+        <p><code>comptime</code> 前面写常量、<code>comptime f(..)</code> 调函数、<code>comptime if</code> 做条件编译，
+           都是同一族语法。函数定义处零标记：<code>pow2</code> 既在编译期算出 <code>KB</code>，也能在运行期正常调用。</p>
+        <p>语句位置的 <code>comptime if</code> 未选中分支<strong>只解析不检查</strong>，可以引用当前平台没有的符号；
+           表达式位置两支都过类型检查，只是选中那支才生成代码。</p>
+        <p class="muted">编译期求值只认标量；不能 <code>println</code>、不能取引用、递归上限 64 层。</p>
       </div>
       <figure class="codewin reveal">
         <figcaption class="codewin__bar">
           <span class="dots"><i></i><i></i><i></i></span>
-          <span class="codewin__name">cmd</span>
+          <span class="codewin__name">examples/ctfe.yan（节选）</span>
           <button class="copy" type="button">复制</button>
         </figcaption>
-        <pre><code><span class="c">:: 设置 PATH（cmd，临时）</span>
+        <pre><code><span class="k">comptime</span> SIZE: <span class="t">i32</span> = <span class="n">8</span>;
+
+<span class="k">fn</span> <span class="f">pow2</span>(n: <span class="t">i32</span>) -&gt; <span class="t">i64</span> {
+    <span class="k">if</span> (n &lt;= <span class="n">0</span>) { <span class="n">1</span> } <span class="k">else</span> { <span class="n">2</span> * pow2(n - <span class="n">1</span>) }
+}
+
+<span class="k">comptime</span> KB: <span class="t">i64</span> = pow2(<span class="n">10</span>);   <span class="c">// 1024，编译器算出来的</span>
+
+<span class="k">fn</span> <span class="f">main</span>() {
+    println(<span class="s">"{} KB"</span>, KB);
+    <span class="k">comptime</span> <span class="k">if</span> (SIZE &gt; <span class="n">4</span>) {
+        println(<span class="s">"wide build"</span>);
+    } <span class="k">else</span> {
+        println(<span class="s">"narrow build"</span>);   <span class="c">// 未选中：不生成代码</span>
+    }
+}</code></pre>
+      </figure>
+    </div>
+  </section>
+
+  <section id="ffi" class="section">
+    <div class="section__inner split">
+      <div class="reveal">
+        <p class="kicker">系统边界</p>
+        <h2>FFI 与静态库：unsafe 是显式写的</h2>
+        <p><code>@dll("x.dll")</code> 是运行期 DLL 导入，走 PE 导入表；<code>@lib("x.lib")</code> 是编译期静态链接，
+           编译器读 ar 符号索引、按需拉 COFF 成员，做 COMDAT 去重与 <code>.drectve</code> 白名单。</p>
+        <ul class="bullets">
+          <li>声明写 <code>unsafe extern fn</code>，调用写 <code>unsafe f(...)</code>，漏写报 <code>E0100</code>；</li>
+          <li><code>unsafe { ... }</code> 是作用域化标记，块内所有 extern 调用与 marshal 都算显式 unsafe；</li>
+          <li>字符串 marshal：<code>unsafe s.as_ptr()</code> 取地址，<code>unsafe String::from_ptr(p, n)</code> 复制回来；</li>
+          <li>外部数据符号 <code>unsafe extern let</code>；外部指针是 <code>RawPtr</code> capability，不能当整数用；</li>
+          <li>只支持 C ABI：整数 / 指针 / 浮点标量可传，聚合与 C++ 名字修饰不支持。</li>
+        </ul>
+      </div>
+      <figure class="codewin reveal">
+        <figcaption class="codewin__bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="codewin__name">ffi.yan</span>
+          <button class="copy" type="button">复制</button>
+        </figcaption>
+        <pre><code><span class="a">@dll</span>(<span class="s">"ucrtbase.dll"</span>)
+<span class="k">unsafe</span> <span class="k">extern</span> <span class="k">fn</span> <span class="f">pow</span>(x: <span class="t">f64</span>, y: <span class="t">f64</span>) -&gt; <span class="t">f64</span>;
+
+<span class="k">fn</span> <span class="f">main</span>() {
+    <span class="c">// 声明与调用都要写 unsafe；f64 走 XMM，返回值从 XMM0 搬回</span>
+    println(<span class="s">"2^10 = {}"</span>, <span class="k">unsafe</span> pow(<span class="n">2.0</span>, <span class="n">10.0</span>));
+}</code></pre>
+      </figure>
+    </div>
+  </section>
+
+  <section id="cli" class="section">
+    <div class="section__inner">
+      <div class="section__head reveal">
+        <p class="kicker">命令行</p>
+        <h2>命令速查</h2>
+        <p>默认就是 release；<code>--debug</code> 与 <code>--release</code> 不能同时使用。</p>
+      </div>
+      <div class="tablewrap reveal">
+        <table class="cli">
+          <thead>
+            <tr><th>命令</th><th>作用</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>yan build &lt;file&gt;</code></td><td>编译成 <code>build\&lt;file&gt;.exe</code>（默认 release）</td></tr>
+            <tr><td><code>yan build --release &lt;file&gt;</code></td><td>显式 release 构建，与默认产物逐字节一致</td></tr>
+            <tr><td><code>yan build --debug &lt;file&gt;</code></td><td>debug 构建：运行期检查 + 源位置 + DWARF/COFF 符号</td></tr>
+            <tr><td><code>yan run &lt;file&gt;</code></td><td>编译并运行（默认 release；<code>--release</code> / <code>--debug</code> 同上）</td></tr>
+            <tr><td><code>yan check &lt;file&gt;</code></td><td>只做前端检查，不生成代码；加 <code>--syntax-only</code> 只做词法/语法</td></tr>
+            <tr><td><code>yan project &lt;file.pro.yan&gt;</code></td><td>构建工程文件；不认识的参数原样传给工程</td></tr>
+            <tr><td><code>yan --dump-deps &lt;file&gt;</code></td><td>输出权威依赖图（模块展开实际加载路径）</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cli-notes reveal">
+        <div class="note">
+          <h3>调试输出</h3>
+          <p><code>--dump-tokens</code> / <code>--dump-ast</code> / <code>--dump-types</code> / <code>--dump-diags</code></p>
+        </div>
+        <div class="note">
+          <h3>退出码</h3>
+          <p>成功 <code>0</code>；编译错误 <code>1</code>；运行期 panic <code>1</code>（消息在 stderr）；用户 <code>exit(n)</code> 原样返回 <code>n</code>。</p>
+        </div>
+        <div class="note">
+          <h3>终端编码</h3>
+          <p>源码、内部 <code>String</code> 与输出字节都是 UTF-8；<code>chcp</code> 只改终端怎么显示，不改源码编码。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="start" class="section">
+    <div class="section__inner">
+      <div class="section__head reveal">
+        <p class="kicker">三十秒</p>
+        <h2>解压并配置 PATH</h2>
+        <p>发布包是 zip：解压后把 <code>bin</code> 目录加进 <code>PATH</code>，就能直接用 <code>yan</code> 命令。
+           包里还有 <code>lib/</code>、<code>examples/</code>、<code>docs/TUTORIAL.md</code>、<code>docs/SPEC.md</code> 和 <code>VERSION</code>。</p>
+      </div>
+      <div class="two-col">
+        <figure class="codewin reveal">
+          <figcaption class="codewin__bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="codewin__name">cmd.exe</span>
+            <button class="copy" type="button">复制</button>
+          </figcaption>
+          <pre><code><span class="c">:: 设置 PATH（临时，只对当前窗口有效）</span>
 set PATH=%PATH%;D:\yan\yan-v0.12.0\bin
+chcp 65001
 
 <span class="c">:: 编译并运行</span>
 yan run examples\hello.yan
@@ -203,6 +347,66 @@ yan build examples\fib.yan
 
 <span class="c">:: 只做前端检查</span>
 yan check examples\arith.yan</code></pre>
+        </figure>
+        <figure class="codewin reveal">
+          <figcaption class="codewin__bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="codewin__name">Windows PowerShell</span>
+            <button class="copy" type="button">复制</button>
+          </figcaption>
+          <pre><code><span class="c"># 设置 PATH（临时）</span>
+$env:Path += ";D:\yan\yan-v0.12.0\bin"
+chcp 65001
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+
+<span class="c"># 编译并运行</span>
+yan run examples\hello.yan
+
+<span class="c"># 永久设置（需要重开终端）</span>
+setx PATH "$env:Path;D:\yan\yan-v0.12.0\bin"</code></pre>
+        </figure>
+      </div>
+      <p class="muted reveal">PowerShell 里只执行 <code>chcp 65001</code> 不够，还要同时设置
+        <code>[Console]::OutputEncoding</code> 和 <code>$OutputEncoding</code>，否则原生程序的中文输出仍可能乱码；
+        重定向到文件时字节本身就是 UTF-8，不需要改编码。</p>
+    </div>
+  </section>
+
+  <section id="project" class="section">
+    <div class="section__inner split">
+      <div class="reveal">
+        <p class="kicker">工程</p>
+        <h2>工程文件就是一段 Yan 程序</h2>
+        <p><code>.pro.yan</code> 用 <code>lib/build.yan</code> 描述工程配置：入口、输出目录、参数都在代码里，
+           没有单独的构建 DSL。</p>
+        <ul class="bullets">
+          <li><code>yan.exe</code> 只消费自己认识的命令和开关，其余参数原样传给工程文件；</li>
+          <li><code>--out-dir</code> 覆盖工程里的 <code>p.set_out_dir()</code>；未指定时按 <code>build/debug</code> / <code>build/release</code> 分离；</li>
+          <li>工程可用 <code>project_debug(&amp;p)</code> / <code>project_flag(&amp;p, "ci")</code> /
+              <code>project_arg(&amp;p, "target")</code> / <code>project_args(&amp;p)</code> 读参数；</li>
+          <li>工程驱动放在工程文件旁的隐藏 <code>.yan/_proj.exe</code>，它不是工程产物；</li>
+          <li>中文路径、中文工程名、含空格的路径均可用。</li>
+        </ul>
+      </div>
+      <figure class="codewin reveal">
+        <figcaption class="codewin__bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="codewin__name">app.pro.yan</span>
+          <button class="copy" type="button">复制</button>
+        </figcaption>
+        <pre><code class="language-yan" data-check="skip"><span class="k">use</span> lib::build;
+
+<span class="k">comptime</span> NAME: &amp;<span class="t">str</span> = <span class="s">"myapp"</span>;
+<span class="k">comptime</span> VERSION: &amp;<span class="t">str</span> = <span class="s">"0.1.0"</span>;
+
+<span class="k">fn</span> <span class="f">main</span>() {
+    <span class="k">let mut</span> p = project_new(NAME, VERSION);
+    p.set_entry(<span class="s">"app/main.yan"</span>);
+    exit(project_build(&amp;p));
+}</code></pre>
+        <p class="codewin__foot">运行：<code>yan project app.pro.yan --target=x64 --ci</code>
+          （这段需要工程目录，页面校验脚本按 <code>data-check="skip"</code> 跳过编译）</p>
       </figure>
     </div>
   </section>
@@ -218,7 +422,7 @@ yan check examples\arith.yan</code></pre>
         <article class="scard reveal">
           <h3>版本</h3>
           <p><b>v0.12.0</b>，Windows x64；编译器本体用 Yan 写成，已自举。</p>
-          <div class="tags"><span>yan.exe ≈ 2.1 MB</span><span>逐字节不动点</span></div>
+          <div class="tags"><span>yan.exe = 2,114,208 B</span><span>逐字节不动点</span></div>
         </article>
         <article class="scard reveal">
           <h3>构建</h3>
@@ -231,6 +435,13 @@ yan check examples\arith.yan</code></pre>
           <p>可读诊断（错误码 + 行列 + 源码行 + 建议）；<code>--debug</code> 下带除零与数组越界检查。</p>
           <div class="tags"><span>错误码</span><span>行列定位</span><span>修复建议</span></div>
         </article>
+        <article class="scard reveal">
+          <h3>系统边界</h3>
+          <p>FFI：<code>@dll</code> 运行期导入、<code>@lib</code> 编译期静态链接（ar/COFF、COMDAT 去重、<code>.drectve</code> 白名单）、
+             <code>unsafe extern fn</code> / <code>unsafe extern let</code>、<code>RawPtr</code> capability、字符串 marshal；
+             另有文件 IO、命令行参数、退出码。</p>
+          <div class="tags"><span>@dll</span><span>@lib</span><span>RawPtr</span><span>E0100</span></div>
+        </article>
         <article class="scard wide reveal">
           <h3>语言</h3>
           <p>整数 <code>i8..i64</code> / <code>u8..u64</code> 与任意位宽 <code>iN</code>/<code>uN</code>（1≤N≤64）；
@@ -239,13 +450,45 @@ yan check examples\arith.yan</code></pre>
               <code>fn</code>/<code>struct</code>/<code>enum</code>+<code>match</code>/五种控制流/<code>use</code> 多文件/<code>defer</code>/<code>comptime</code>/<code>as</code>/运算符重载；
               <code>impl</code> 方法/<code>trait</code> 与 <code>&lt;T: Trait&gt;</code>/泛型函数与泛型 <code>struct</code>/move 语义；
               <code>Vec</code>/<code>Box</code>/<code>HashMap</code>/<code>Option</code>/<code>Result</code>（含 <code>?</code>）/<code>String</code>·<code>&amp;str</code>；
-              借用检查（默认按值、显式 <code>&amp;</code>/<code>&amp;mut</code>、NLL）/RAII/文件 IO/命令行参数/退出码/FFI。</p>
+              借用检查（默认按值、显式 <code>&amp;</code>/<code>&amp;mut</code>、NLL）/RAII。</p>
           <div class="tags"><span>iN / uN</span><span>packed [T; N] v2</span><span>comptime</span><span>trait / 泛型</span><span>NLL 借用检查</span><span>FFI</span></div>
         </article>
         <article class="scard mutedcard reveal">
           <h3>尚未提供</h3>
           <p>标准库 <code>yanlib</code>、包管理器 <code>yanpm</code>、非 Windows 平台。</p>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="docs" class="section">
+    <div class="section__inner">
+      <div class="section__head reveal">
+        <p class="kicker">文档</p>
+        <h2>从教程读起，规范收底</h2>
+        <p>教程 22 章、规范 19 节，都由公开仓的 Markdown 生成；语法以规范页为准。</p>
+      </div>
+      <div class="docgrid">
+        <a class="doccard reveal" href="tutorial.html">
+          <span class="doccard__tag">TUTORIAL.md</span>
+          <h3>语言教程</h3>
+          <p>从第一个程序到引用、按位访问、struct、enum、Vec、泛型与 trait、FFI、工程文件。</p>
+        </a>
+        <a class="doccard reveal" href="spec.html">
+          <span class="doccard__tag">SPEC.md</span>
+          <h3>语言规范</h3>
+          <p>只写现在能编译的语法，每条都有示例；含诊断码与 native 后端的可观察行为。</p>
+        </a>
+        <a class="doccard reveal" href="https://github.com/yan-lang-org/yan-lang/tree/main/examples">
+          <span class="doccard__tag">examples/</span>
+          <h3>13 个示例</h3>
+          <p>都能直接 <code>bin\yan.exe run</code>：hello、bits、ctfe、refs、showcase……</p>
+        </a>
+        <a class="doccard reveal" href="https://github.com/yan-lang-org/yan-lang">
+          <span class="doccard__tag">yan-lang</span>
+          <h3>公开仓</h3>
+          <p><code>bin/yan.exe</code>（唯一入库的二进制）、<code>lib/</code>、<code>docs/</code>、<code>VERSION</code>；每个发布打 tag。</p>
+        </a>
       </div>
     </div>
   </section>
@@ -264,13 +507,15 @@ yan check examples\arith.yan</code></pre>
 
 <footer>
   <img src="assets/yan-logo.svg" alt="" width="24" height="24">
-  <span>砚 Yan</span>
+  <span>砚 Yan v0.12.0</span>
   <span class="sep">·</span>
   <a href="https://github.com/yan-lang-org/yan-lang">yan-lang</a>
   <span class="sep">·</span>
+  <a href="tutorial.html">教程</a>
+  <span class="sep">·</span>
   <a href="spec.html">规范</a>
   <span class="sep">·</span>
-  <a href="tutorial.html">教程</a>
+  <a href="brand.html">品牌</a>
 </footer>
 
 <script>

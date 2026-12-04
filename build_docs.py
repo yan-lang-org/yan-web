@@ -3,9 +3,15 @@ r"""从公开仓的 docs/*.md 生成官网静态文档页。
 用法（在 yan-web 目录）：
     python build_docs.py
 
-输入：..\yan-lang\docs\TUTORIAL.md、SPEC.md
+输入：..\yan-lang\docs\TUTORIAL.md、SPEC.md、..\yan-lang\VERSION
 输出：tutorial.html、spec.html、sitemap.xml、robots.txt
 只依赖 Python 标准库；生成物直接提交，站点运行时零依赖。
+
+约定：
+  * 输出统一 LF（与仓库 .gitattributes 的 eol=lf 一致）；
+  * 页面里出现的版本号来自公开仓 VERSION，不手写；
+  * Markdown 里的 `<!-- ... -->` 注释行（公开仓用 `doc-check: skip` 标注
+    不可编译的示例）不渲染到页面。
 """
 
 import datetime
@@ -14,17 +20,32 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.normpath(os.path.join(ROOT, "..", "yan-lang", "docs"))
+REPO = os.path.normpath(os.path.join(ROOT, "..", "yan-lang"))
+SRC = os.path.join(REPO, "docs")
+BLOB = "https://github.com/yan-lang-org/yan-lang/blob/main/docs/"
 
 HEAD_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 ANCHOR_RE = re.compile(r'\s*<a id="([^"]+)"></a>\s*$')
 FENCE_RE = re.compile(r"^\s*```\s*([A-Za-z0-9_+-]*)\s*$")
+LIST_ITEM_RE = re.compile(r"^(\s*)(?:(\d+[A-Za-z]?)\.|([-*]))\s+(.*)$")
 LIST_RE = re.compile(r"^\s*(\d+[A-Za-z]?\.)\s+(.*)$|^\s*([-*])\s+(.*)$")
 RULE_RE = re.compile(r"^\s*---+\s*$")
 SEP_RE = re.compile(r"^\s*\|?[\s:|-]+\|?\s*$")
+COMMENT_RE = re.compile(r"^\s*<!--.*-->\s*$")
 
 used_ids = set()
 headings = []
+
+
+def read_version():
+    path = os.path.join(REPO, "VERSION")
+    try:
+        return io.open(path, encoding="utf-8").read().strip() or "0.0.0"
+    except OSError:
+        return "0.0.0"
+
+
+VERSION = read_version()
 
 
 def esc(s):
@@ -38,12 +59,12 @@ YAN_KEYWORDS = {
     "fn", "let", "mut", "struct", "enum", "use", "impl", "trait",
     "if", "else", "while", "loop", "for", "in", "match", "return",
     "break", "continue", "as", "true", "false", "char", "comptime",
-    "defer", "packed", "extern",
+    "defer", "packed", "extern", "unsafe",
 }
 YAN_TYPES = {
     "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64",
     "usize", "isize", "f32", "f64", "bool", "str", "String",
-    "Vec", "Box", "HashMap", "Option", "Result",
+    "Vec", "Box", "HashMap", "Option", "Result", "RawPtr",
 }
 C_KEYWORDS = {
     "auto", "break", "case", "char", "const", "continue", "default", "do",
@@ -64,6 +85,7 @@ NUM_RE = re.compile(
     r"|\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?\d+)?[A-Za-z0-9_]*"
 )
 CHAR_RE = re.compile(r"'(?:\\.|[^'\\])'")
+ATTR_RE = re.compile(r"@(?:dll|lib)\b")
 WIDTH_TYPE_RE = re.compile(r"[iu]\d+")
 
 
@@ -79,7 +101,7 @@ def hl(code, keywords, types, line_comment="//", block_comment=True):
         ch = code[i]
 
         if block_comment and code.startswith("/*", i):
-            # Yan / C 鐨勫潡娉ㄩ噴鍙互宓屽锛氬彧鏈夋繁搴﹀綊闆剁殑閭ｄ釜 */ 鎵嶇粨鏉熸敞閲?
+            # Yan / C 的块注释可以嵌套：只有深度递归归零的那个 */ 才结束注释
             j = i + 2
             depth = 1
             while j < n and depth:
@@ -126,6 +148,13 @@ def hl(code, keywords, types, line_comment="//", block_comment=True):
             i += 1
             continue
 
+        if ch == "@":
+            m = ATTR_RE.match(code, i)
+            if m:
+                out.append(span("a", m.group(0)))
+                i = m.end()
+                continue
+
         if ch.isdigit():
             m = NUM_RE.match(code, i)
             if m:
@@ -167,6 +196,17 @@ def highlight(code, lang):
         return hl(code, set(), set(), line_comment="::", block_comment=False)
     return esc(code)
 
+
+def code_block(code, lang):
+    cls = ' class="language-%s"' % esc(lang) if lang else ""
+    return (
+        '<div class="pre-wrap">'
+        '<button class="copy" type="button">复制</button>'
+        "<pre><code%s>%s</code></pre>"
+        "</div>" % (cls, highlight(code, lang))
+    )
+
+
 def inline(s):
     codes = []
     escaped = []
@@ -186,6 +226,7 @@ def inline(s):
     s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
     s = re.sub(r"\*(.+?)\*", r"<em>\1</em>", s)
     s = re.sub(r"\[([^\]]+)\]\(#([^)]+)\)", r'<a href="#\2">\1</a>', s)
+    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', s)
     for i, val in enumerate(escaped):
         s = s.replace("\x01%d\x01" % i, val)
     for i, code in enumerate(codes):
@@ -224,11 +265,135 @@ def is_block_start(line, nxt):
         return True
     if HEAD_RE.match(line) or RULE_RE.match(line) or FENCE_RE.match(line):
         return True
+    if COMMENT_RE.match(line):
+        return True
     if s.startswith(">") or LIST_RE.match(line):
         return True
     if "|" in s and nxt and SEP_RE.match(nxt) and "-" in nxt:
         return True
     return False
+
+
+# ---------------------------------------------------------------- 列表（缩进嵌套 / 续行 / 项内代码块）
+def emit_list(nodes):
+    if not nodes:
+        return ""
+    ordered = all(n["num"] for n in nodes)
+    lettered = any(re.match(r"^\d+[A-Za-z]\.", n["num"] or "") for n in nodes)
+    items = []
+    for n in nodes:
+        body = []
+        seen_html = False
+        for idx, (kind, val) in enumerate(n["parts"]):
+            if kind == "html":
+                body.append(val)
+                seen_html = True
+                continue
+            if idx == 0 and ordered and lettered:
+                # 形如「1a.」的编号不是合法 <ol> 序号，退回 <ul> 并把编号写进正文
+                val = n["num"] + " " + val
+            rendered = inline(val)
+            body.append("<p>%s</p>" % rendered if seen_html else rendered)
+        html = "".join(body)
+        if n["children"]:
+            html += emit_list(n["children"])
+        items.append("<li>%s</li>" % html)
+    tag = "ol" if ordered and not lettered else "ul"
+    return "<%s>%s</%s>" % (tag, "".join(items), tag)
+
+
+def indent_of(line):
+    return len(line) - len(line.lstrip())
+
+
+def dedent(buf):
+    """列表项里的代码块带着列表缩进，去掉公共前缀再高亮。"""
+    widths = [indent_of(l) for l in buf if l.strip()]
+    cut = min(widths) if widths else 0
+    if not cut:
+        return "\n".join(buf)
+    return "\n".join(l[cut:] if l.strip() else l for l in buf)
+
+
+def render_list(lines, i, n):
+    """收集一段连续列表，返回 (html, 下一行号)。
+
+    公开仓里有四种需要正确处理的情况：
+      * 嵌套：`  1.` 挂在 `- ` 下面；
+      * 续行：列表项下一行缩进更深、但不是新列表项（SPEC §12 的 `?` 限制）；
+      * 项内代码块：缩进的 ``` 围栏属于当前列表项（教程第 1 章的引用块）；
+      * 松散列表：列表项之间夹空行。
+    """
+    flat = []
+    cur = None
+    while i < n:
+        raw = lines[i].rstrip("\r")
+
+        if not raw.strip():
+            j = i + 1
+            while j < n and not lines[j].strip():
+                j += 1
+            if j >= n:
+                break
+            nxt = lines[j].rstrip("\r")
+            deeper = cur is not None and indent_of(nxt) > cur["indent"]
+            if not (LIST_ITEM_RE.match(nxt) or deeper):
+                break
+            i = j
+            continue
+
+        m = LIST_ITEM_RE.match(raw)
+        if m:
+            cur = {
+                "indent": len(m.group(1)),
+                "num": m.group(2),
+                "parts": [("text", m.group(4))],
+                "children": [],
+            }
+            flat.append(cur)
+            i += 1
+            continue
+
+        if cur is None:
+            break
+
+        indent = indent_of(raw)
+        f = FENCE_RE.match(raw)
+        if f and indent > cur["indent"]:
+            lang = f.group(1)
+            i += 1
+            buf = []
+            while i < n and not lines[i].strip().startswith("```"):
+                buf.append(lines[i].rstrip("\r"))
+                i += 1
+            i += 1
+            cur["parts"].append(("html", code_block(dedent(buf), lang)))
+            continue
+
+        if indent > cur["indent"] and not is_block_start(
+            raw, lines[i + 1].rstrip("\r") if i + 1 < n else ""
+        ):
+            text = raw.strip()
+            if cur["parts"] and cur["parts"][-1][0] == "text":
+                cur["parts"][-1] = ("text", cur["parts"][-1][1] + " " + text)
+            else:
+                cur["parts"].append(("text", text))
+            i += 1
+            continue
+
+        break
+
+    root = []
+    stack = []
+    for node in flat:
+        while stack and stack[-1]["indent"] >= node["indent"]:
+            stack.pop()
+        if stack:
+            stack[-1]["children"].append(node)
+        else:
+            root.append(node)
+        stack.append(node)
+    return emit_list(root), i
 
 
 def render(lines):
@@ -240,6 +405,11 @@ def render(lines):
         line = lines[i].rstrip("\r")
 
         if not line.strip():
+            i += 1
+            continue
+
+        if COMMENT_RE.match(line):
+            # 公开仓用 HTML 注释标注「这段示例不参与 doc-check」，页面不需要它
             i += 1
             continue
 
@@ -279,8 +449,7 @@ def render(lines):
                 buf.append(lines[i].rstrip("\r"))
                 i += 1
             i += 1
-            cls = ' class="language-%s"' % esc(lang) if lang else ""
-            out.append("<pre><code%s>%s</code></pre>" % (cls, highlight("\n".join(buf), lang)))
+            out.append(code_block("\n".join(buf), lang))
             continue
 
         if RULE_RE.match(line):
@@ -315,24 +484,9 @@ def render(lines):
             out.append("<table><thead><tr>%s</tr></thead><tbody>%s</tbody></table>" % (th, body))
             continue
 
-        m = LIST_RE.match(line)
-        if m:
-            typ = "ol" if m.group(1) else "ul"
-            raw = []
-            while i < n:
-                mm = LIST_RE.match(lines[i])
-                if not mm or ("ol" if mm.group(1) else "ul") != typ:
-                    break
-                raw.append((mm.group(1), mm.group(2) if mm.group(1) else mm.group(4)))
-                i += 1
-            if typ == "ol" and any(re.match(r"^\d+[A-Za-z]\.", mk) for mk, _ in raw):
-                items = [inline(mk + " " + txt) for mk, txt in raw]
-                out.append("<ul>%s</ul>" % "".join("<li>%s</li>" % x for x in items))
-            else:
-                items = [inline(txt) for _, txt in raw]
-                out.append("<%s>%s</%s>" % (
-                    typ, "".join("<li>%s</li>" % x for x in items), typ
-                ))
+        if LIST_ITEM_RE.match(line):
+            html, i = render_list(lines, i, n)
+            out.append(html)
             continue
 
         buf = []
@@ -353,14 +507,20 @@ def build_toc(headings):
     return '<nav class="toc__nav">\n%s\n</nav>' % links
 
 
-def page(title, description, url, body, toc):
+def page(title, description, url, body, toc, source):
     today = datetime.date.today().isoformat()
     ld = (
         '{"@context":"https://schema.org","@type":"TechArticle",'
         '"headline":"%s","description":"%s","url":"%s",'
         '"inLanguage":"zh-CN","dateModified":"%s",'
+        '"softwareVersion":"%s",'
         '"publisher":{"@type":"Organization","name":"砚 Yan"}}'
-    ) % (title, description, url, today)
+    ) % (title, description, url, today, VERSION)
+    meta = (
+        '<p class="doc-meta">本页由 <code>build_docs.py</code> 从公开仓 '
+        '<a href="%s%s">docs/%s</a> 生成 · 对应 <b>v%s</b> · '
+        '语法以 <a href="spec.html">规范页</a> 为准</p>'
+    ) % (BLOB, source, source, VERSION)
     return """<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -376,6 +536,7 @@ def page(title, description, url, body, toc):
 <meta property="og:title" content="%(title)s">
 <meta property="og:description" content="%(desc)s">
 <meta property="og:url" content="%(url)s">
+<meta property="og:image" content="https://yan-lang.org/assets/yan-logo.png">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="assets/yan-logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
@@ -392,6 +553,7 @@ def page(title, description, url, body, toc):
     <a href="index.html">首页</a>
     <a href="tutorial.html">教程</a>
     <a href="spec.html">规范</a>
+    <a class="hide-sm" href="brand.html">品牌</a>
     <a class="gh" href="https://github.com/yan-lang-org/yan-lang">GitHub</a>
   </nav>
 </header>
@@ -405,14 +567,16 @@ def page(title, description, url, body, toc):
 %(toc)s
 </aside>
 <main class="doc">
+%(meta)s
 %(body)s
 </main>
 </div>
 <footer>
   <img src="assets/yan-logo.svg" alt="" width="26" height="26">
-  <span>砚 Yan · <a href="index.html">首页</a> ·
+  <span>砚 Yan v%(version)s · <a href="index.html">首页</a> ·
   <a href="tutorial.html">教程</a> ·
   <a href="spec.html">规范</a> ·
+  <a href="brand.html">品牌</a> ·
   <a href="https://github.com/yan-lang-org/yan-lang">yan-lang</a></span>
 </footer>
 <script>
@@ -420,49 +584,81 @@ def page(title, description, url, body, toc):
   var links = [].slice.call(document.querySelectorAll('.toc__nav a'));
   var heads = [].slice.call(document.querySelectorAll('main.doc h2[id]'));
   var drawer = document.querySelector('.toc-mobile');
-  if (!links.length || !heads.length) return;
-  function mark() {
-    var cur = heads[0], i;
-    for (i = 0; i < heads.length; i++) {
-      if (heads[i].getBoundingClientRect().top <= 140) cur = heads[i];
+  if (links.length && heads.length) {
+    function mark() {
+      var cur = heads[0], i;
+      for (i = 0; i < heads.length; i++) {
+        if (heads[i].getBoundingClientRect().top <= 140) cur = heads[i];
+      }
+      var href = '#' + cur.id;
+      links.forEach(function (a) {
+        var on = a.getAttribute('href') === href;
+        a.classList.toggle('is-current', on);
+        if (on) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+      });
     }
-    var href = '#' + cur.id;
-    links.forEach(function (a) {
-      var on = a.getAttribute('href') === href;
-      a.classList.toggle('is-current', on);
-      if (on) a.setAttribute('aria-current', 'true');
-      else a.removeAttribute('aria-current');
-    });
+    var queued = false;
+    window.addEventListener('scroll', function () {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { mark(); queued = false; });
+    }, { passive: true });
+    mark();
+    if (drawer) {
+      drawer.addEventListener('click', function (e) {
+        if (e.target.tagName === 'A') drawer.open = false;
+      });
+    }
   }
-  var queued = false;
-  window.addEventListener('scroll', function () {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(function () { mark(); queued = false; });
-  }, { passive: true });
-  mark();
-  if (drawer) {
-    drawer.addEventListener('click', function (e) {
-      if (e.target.tagName === 'A') drawer.open = false;
+
+  // 代码块复制：与首页同一个交互，页面仍然零依赖
+  document.querySelectorAll('.pre-wrap .copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.parentNode.querySelector('code');
+      var text = code ? code.textContent : '';
+      var done = function () {
+        btn.textContent = '已复制';
+        btn.classList.add('done');
+        setTimeout(function () { btn.textContent = '复制'; btn.classList.remove('done'); }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {});
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
     });
-  }
+  });
 })();
 </script>
 </body>
 </html>
-""" % {"title": title, "desc": description, "url": url, "ld": ld, "body": body, "toc": toc}
+""" % {
+        "title": title,
+        "desc": description,
+        "url": url,
+        "ld": ld,
+        "body": body,
+        "toc": toc,
+        "meta": meta,
+        "version": VERSION,
+    }
 
 
 def write(name, text):
-    io.open(os.path.join(ROOT, name), "w", encoding="utf-8", newline="").write(
-        text.replace("\n", "\r\n")
-    )
+    # 仓库统一 LF；不要在这里转 CRLF
+    io.open(os.path.join(ROOT, name), "w", encoding="utf-8", newline="").write(text)
 
 
 def main():
     docs = [
-        ("TUTORIAL.md", "tutorial.html", "砚 Yan 语言教程", "Yan 语言官方教程：从第一个程序到函数、引用、按位访问、struct、enum、Vec 与工程文件。"),
-        ("SPEC.md", "spec.html", "砚 Yan 语言规范", "Yan 语言规范：当前可编译语法的权威定义，含类型、借用检查、comptime、按位访问与 native 后端。"),
+        ("TUTORIAL.md", "tutorial.html", "砚 Yan 语言教程",
+         "Yan 语言官方教程：从第一个程序到函数、引用、按位访问、struct、enum、Vec、泛型与 trait、FFI 与工程文件。"),
+        ("SPEC.md", "spec.html", "砚 Yan 语言规范",
+         "Yan 语言规范：当前可编译语法的权威定义，含类型、借用检查、comptime、按位访问、外部函数与 native 后端。"),
     ]
     today = datetime.date.today().isoformat()
     pages = []
@@ -472,17 +668,18 @@ def main():
         lines = io.open(os.path.join(SRC, src), encoding="utf-8", newline="").read().splitlines()
         body = render(lines)
         toc = build_toc(headings)
-        write(out, page(title, desc, "https://yan-lang.org/" + out, body, toc))
+        write(out, page(title, desc, "https://yan-lang.org/" + out, body, toc, src))
         pages.append((out, today))
 
-    entries = [("index.html", today)] + pages
+    entries = [("index.html", today), ("brand.html", today)] + pages
     urls = "\n".join(
         "  <url><loc>https://yan-lang.org/%s</loc><lastmod>%s</lastmod></url>" % (p.replace("index.html", ""), d)
         for p, d in entries
     )
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s\n</urlset>\n' % urls)
     write("robots.txt", "User-agent: *\nAllow: /\nSitemap: https://yan-lang.org/sitemap.xml\n")
-    print("generated: " + ", ".join(out for _, out, _, _ in docs) + ", sitemap.xml, robots.txt")
+    print("generated (v%s): %s, sitemap.xml, robots.txt" % (
+        VERSION, ", ".join(out for _, out, _, _ in docs)))
 
 
 if __name__ == "__main__":

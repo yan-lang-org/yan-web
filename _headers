@@ -2,9 +2,15 @@
 #
 # 缓存策略用平台默认值（HTML 立即回源校验）；
 # assets/ 没有文件名指纹，长缓存会让改版不生效，所以这里不设 immutable。
+#
+# CSP：站点零外部依赖，所以可以把默认策略收到 'self'。
+#   * script-src / style-src 保留 'unsafe-inline'：首页与文档页有内联脚本，
+#     品牌页色板用了内联 style 属性；
+#   * 如果将来接入第三方统计或 CDN，必须同步放宽这里，否则会被 CSP 拦掉。
 
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'

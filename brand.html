@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>砚 Yan · 品牌与吉祥物</title>
+<meta name="description" content="砚 Yan 的标识体系：三色封顶（墨 / 宣纸 / 朱砂）、主图标与变体、吉祥物「墨灵」的设定与素材清单、用法与禁忌。">
+<link rel="canonical" href="https://yan-lang.org/brand.html">
+<meta name="theme-color" content="#f5f1e6">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="砚 Yan">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="砚 Yan · 品牌与吉祥物">
+<meta property="og:description" content="标识、色彩、字体与吉祥物「墨灵」的设定和素材清单。">
+<meta property="og:url" content="https://yan-lang.org/brand.html">
+<meta property="og:image" content="https://yan-lang.org/assets/yan-logo.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="assets/yan-logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="index.html">
+    <img src="assets/yan-logo.svg" alt="" width="32" height="32">
+    <span>砚 <em>Yan</em></span>
+  </a>
+  <nav>
+    <a href="index.html">首页</a>
+    <a href="tutorial.html">教程</a>
+    <a href="spec.html">规范</a>
+    <a href="brand.html" aria-current="page">品牌</a>
+    <a class="gh" href="https://github.com/yan-lang-org/yan-lang">GitHub</a>
+  </nav>
+</header>
+
+<main>
+
+  <div class="page-head">
+    <p class="kicker">品牌</p>
+    <h1>一方砚，一池墨，一枚朱砂印</h1>
+    <p>砚 Yan 的标识体系只有三样东西：墨、宣纸、朱砂。这一页登记所有可用素材、它们的场景，
+       以及吉祥物「墨灵」的设定。全部零外部依赖：没有 webfont、没有 CDN。</p>
+  </div>
+
+  <section id="logo" class="section">
+    <div class="section__inner">
+      <div class="section__head">
+        <p class="kicker">标识</p>
+        <h2>主图标与变体</h2>
+        <p>砚台 = 语言，笔锋 = 写，三道短横 = 被编译的代码，朱砂印 = 落款。</p>
+      </div>
+      <div class="logo-grid">
+        <article class="logo-card">
+          <div class="logo-card__stage"><img src="assets/yan-logo.svg" alt="砚 Yan 主图标" width="128" height="128"></div>
+          <div class="logo-card__body">
+            <h3>主图标</h3>
+            <p>圆角宣纸底。favicon、导航、页脚；yan-web / yan-lang / yan-vscode 共用同一份。</p>
+            <a href="assets/yan-logo.svg">assets/yan-logo.svg</a>
+          </div>
+        </article>
+        <article class="logo-card">
+          <div class="logo-card__stage logo-card__stage--dark"><img src="assets/yan-mark-mono.svg" alt="砚 Yan 单色标" width="128" height="128"></div>
+          <div class="logo-card__body">
+            <h3>单色标</h3>
+            <p>只有墨与镂空。16–32px、单色印刷、终端 ASCII art 参考。</p>
+            <a href="assets/yan-mark-mono.svg">assets/yan-mark-mono.svg</a>
+          </div>
+        </article>
+        <article class="logo-card">
+          <div class="logo-card__stage"><img src="assets/logo/yan-lockup.svg" alt="砚 Yan 横版字标" width="270" height="96"></div>
+          <div class="logo-card__body">
+            <h3>横版字标</h3>
+            <p>图标 + 「砚 Yan」。页头、README 抬头、幻灯片标题；文字未转曲，依赖系统衬线字体。</p>
+            <a href="assets/logo/yan-lockup.svg">assets/logo/yan-lockup.svg</a>
+          </div>
+        </article>
+        <article class="logo-card">
+          <div class="logo-card__stage"><img src="assets/logo/yan-seal.svg" alt="砚 朱砂印" width="128" height="128"></div>
+          <div class="logo-card__body">
+            <h3>朱砂印</h3>
+            <p>方印「砚」。社交头像、水印、落款；印文同样未转曲。</p>
+            <a href="assets/logo/yan-seal.svg">assets/logo/yan-seal.svg</a>
+          </div>
+        </article>
+        <article class="logo-card">
+          <div class="logo-card__stage"><img src="assets/logo/yan-moe.svg" alt="墨灵简笔标" width="128" height="128"></div>
+          <div class="logo-card__body">
+            <h3>墨灵简笔标</h3>
+            <p>几何墨滴 + 眼睛 + 朱砂印。24–64px 徽章、加载占位。</p>
+            <a href="assets/logo/yan-moe.svg">assets/logo/yan-moe.svg</a>
+          </div>
+        </article>
+        <article class="logo-card">
+          <div class="logo-card__stage"><img src="assets/logo/yan-og-card.svg" alt="社交卡片设计稿" width="300" height="158"></div>
+          <div class="logo-card__body">
+            <h3>社交卡片（设计稿）</h3>
+            <p>1200×630。平台不吃 SVG，落地前要导出 PNG 再改 <code>og:image</code>。</p>
+            <a href="assets/logo/yan-og-card.svg">assets/logo/yan-og-card.svg</a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="color" class="section">
+    <div class="section__inner">
+      <div class="section__head">
+        <p class="kicker">色彩</p>
+        <h2>三色封顶</h2>
+        <p>加第四色就是设计走偏。页面里的灰阶与代码块配色是墨与宣纸的明度延伸，不是新色相。</p>
+      </div>
+      <div class="swatches">
+        <article class="swatch">
+          <div class="swatch__chip" style="background:#1a1a1a"></div>
+          <div class="swatch__body">
+            <h3>墨</h3>
+            <code>#1A1A1A</code>
+            <p>主体、字、砚身。</p>
+          </div>
+        </article>
+        <article class="swatch">
+          <div class="swatch__chip" style="background:#f5f1e6;border-bottom:1px solid #e6dfcd"></div>
+          <div class="swatch__body">
+            <h3>宣纸</h3>
+            <code>#F5F1E6</code>
+            <p>底色、留白、镂空。</p>
+          </div>
+        </article>
+        <article class="swatch">
+          <div class="swatch__chip" style="background:#c8322b"></div>
+          <div class="swatch__body">
+            <h3>朱砂</h3>
+            <code>#C8322B</code>
+            <p>唯一强调色：印章、当前项、链接。</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="type" class="section">
+    <div class="section__inner">
+      <div class="section__head">
+        <p class="kicker">字体</p>
+        <h2>只用系统字体</h2>
+        <p>不引 Google Fonts、不引 CDN：大陆访问会卡，也破坏「零依赖」这条一致性。</p>
+      </div>
+      <div class="cli-notes">
+        <div class="note">
+          <h3>标题 · 衬线</h3>
+          <p>Noto Serif SC / 思源宋体 / 宋体 / Georgia。用于 h1、h2、印章与数字。</p>
+        </div>
+        <div class="note">
+          <h3>正文 · 无衬线</h3>
+          <p>system-ui / Segoe UI / 微软雅黑 / Noto Sans SC。用于段落、导航、按钮。</p>
+        </div>
+        <div class="note">
+          <h3>代码 · 等宽</h3>
+          <p>ui-monospace / Cascadia Mono / Consolas。用于代码、标签、版本号。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="mascot" class="section">
+    <div class="section__inner">
+      <div class="section__head">
+        <p class="kicker">吉祥物</p>
+        <h2>墨灵 · Mo</h2>
+        <p>砚台里磨出来的一滴墨成了精：束发、发带是宣纸色，怀里抱一方砚台，身侧一枚朱砂印。
+           名字与设定目前是<strong>提案</strong>，尚未写进对外文案。</p>
+      </div>
+
+      <div class="mascot-grid">
+        <figure class="mascot-card">
+          <img src="assets/mascot/moe-chibi-idle-512.webp" alt="墨灵 Q 版，idle 姿态" width="512" height="512">
+          <p>moe-chibi-idle-512</p>
+        </figure>
+        <figure class="mascot-card">
+          <img src="assets/mascot/moe-chibi-strike-512.webp" alt="墨灵 Q 版，strike 姿态" width="512" height="512">
+          <p>moe-chibi-strike-512</p>
+        </figure>
+        <figure class="mascot-card">
+          <img src="assets/mascot/moe-idle-640.webp" alt="墨灵正比，idle 姿态" width="640" height="640">
+          <p>moe-idle-640</p>
+        </figure>
+        <figure class="mascot-card">
+          <img src="assets/mascot/moe-strike-640.webp" alt="墨灵正比，strike 姿态" width="640" height="640">
+          <p>moe-strike-640</p>
+        </figure>
+      </div>
+
+      <div class="tablewrap" style="margin-top:clamp(20px,3vw,32px)">
+        <table class="cli">
+          <thead><tr><th>项</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>名字</td><td>墨灵 · Mo（昵称「阿墨」）；文件前缀 <code>moe</code></td></tr>
+            <tr><td>原型</td><td>砚台里的一滴墨</td></tr>
+            <tr><td>性格</td><td>话少、认死理；看到块中间的有值表达式没写分号会皱眉（<code>E0080</code>）</td></tr>
+            <tr><td>标志物</td><td>砚台、宣纸发带、朱砂印</td></tr>
+            <tr><td>姿态</td><td><code>idle</code> 抱砚静立 / <code>strike</code> 挥毫落笔</td></tr>
+            <tr><td>画风与尺寸</td><td>chibi 128 / 256 / 512；正比 384 / 640 / 1024（各 12 张 webp）</td></tr>
+            <tr><td>矢量版</td><td><a href="assets/logo/yan-moe.svg">assets/logo/yan-moe.svg</a>（简笔标）</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <blockquote class="quote">
+        「先磨墨，再写字。」
+        <cite>—— 墨灵的口头禅（提案）</cite>
+      </blockquote>
+    </div>
+  </section>
+
+  <section id="usage" class="section">
+    <div class="section__inner split">
+      <div>
+        <p class="kicker">用法</p>
+        <h2>怎么用</h2>
+        <ul class="bullets">
+          <li>吉祥物图片是白底，页面上一律 <code>mix-blend-mode: multiply</code> 融进宣纸底；</li>
+          <li>首屏用 <code>moe-chibi-idle-512</code>，收尾用 <code>moe-chibi-strike-256</code>，本页展示全部尺寸；</li>
+          <li>写明 <code>width</code> / <code>height</code> 避免布局抖动；<code>alt</code> 写「砚 Yan 的墨灵形象」或留空；</li>
+          <li>深色底用单色标 <code>yan-mark-mono.svg</code>，不要直接放白底吉祥物；</li>
+          <li>需要小尺寸徽章时用简笔标 <code>yan-moe.svg</code>，不要把 512 的位图缩到 32px。</li>
+        </ul>
+      </div>
+      <div>
+        <p class="kicker">禁忌</p>
+        <h2>别这么用</h2>
+        <ul class="bullets">
+          <li>不引入第四种颜色；朱砂印不许换色；</li>
+          <li>不拉伸变形、不加彩色滤镜、不给图标加渐变与阴影；</li>
+          <li>不把吉祥物放进报错、panic 之类语境 —— 它是门面，不是报错吉祥物；</li>
+          <li>不把带文字的 SVG（字标、印章、社交卡片）直接用于印刷，未转曲会因字体而异；</li>
+          <li>不在深色底上使用横版字标（图标里的墨池留白是宣纸色）。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <img src="assets/yan-logo.svg" alt="" width="24" height="24">
+  <span>砚 Yan v0.12.0</span>
+  <span class="sep">·</span>
+  <a href="index.html">首页</a>
+  <span class="sep">·</span>
+  <a href="tutorial.html">教程</a>
+  <span class="sep">·</span>
+  <a href="spec.html">规范</a>
+  <span class="sep">·</span>
+  <a href="https://github.com/yan-lang-org/yan-lang">yan-lang</a>
+</footer>
+
+</body>
+</html>

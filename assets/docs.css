@@ -76,6 +76,31 @@
   font-size: .9em; overflow-wrap: anywhere; color: var(--ink-2);
 }
 .doc pre { margin: 20px 0; border-radius: 12px; font-size: 13px; }
+
+/* 文档页代码块：右上角复制按钮（与首页 .codewin 同一套外观） */
+.pre-wrap { position: relative; }
+.pre-wrap .copy {
+  position: absolute; top: 10px; right: 10px;
+  opacity: 0; transition: opacity .16s ease, color .16s ease, border-color .16s ease, background .16s ease;
+}
+.pre-wrap:hover .copy,
+.pre-wrap .copy:focus-visible { opacity: 1; }
+@media (hover: none) { .pre-wrap .copy { opacity: 1; } }
+
+/* 页首同步信息：告诉读者这一页对应公开仓哪个版本 */
+.doc-meta {
+  margin: 0 0 28px; padding: 10px 14px;
+  border: 1px solid var(--line-soft); border-left: 3px solid var(--cinnabar);
+  border-radius: 0 8px 8px 0;
+  background: var(--paper-2);
+  font-size: 13px; line-height: 1.7; color: var(--muted);
+}
+.doc-meta b { color: var(--ink); font-weight: 600; }
+.doc-meta code { background: rgba(255, 255, 255, .5); }
+
+/* 嵌套列表：缩进层级要看得出来 */
+.doc li > ul, .doc li > ol { margin: 4px 0 6px; }
+.doc li > ul li::marker { color: var(--muted); }
 .doc blockquote {
   margin: 22px 0; padding: 14px 20px;
   border-left: 3px solid var(--cinnabar);
